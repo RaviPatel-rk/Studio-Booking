@@ -4,7 +4,6 @@ import { bookingApi } from '@/services/booking/api/bookingApi';
 import Alert from '@/shared/components/Alert';
 import Button from '@/shared/components/Button';
 import DataState from '@/shared/components/DataState';
-import PageHeader from '@/shared/components/PageHeader';
 import StatusBadge from '@/shared/components/StatusBadge';
 import { useFetch } from '@/shared/hooks/useFetch';
 import { useSubmit } from '@/shared/hooks/useSubmit';
@@ -24,71 +23,133 @@ function useCountdown(isoString) {
 }
 
 /**
- * Route: /checkout/:bookingId - the held slot, its price and the time left.
- * TESTING ONLY: "Pay (test)" confirms the booking without any payment (POST /bookings/{id}/test-pay, which the
- * backend answers only while app.booking.test-payment-enabled=true). When payment-service is built, replace
- * that button with the real payment and remove testPay.
+ * Route: /checkout/:bookingId - one page, one button. The slot is already held,
+ * so paying is the only step left.
+ *
+ * TESTING ONLY: "Pay" calls POST /bookings/{id}/test-pay, which confirms without
+ * taking money and only answers while app.booking.test-payment-enabled=true.
+ * Replace with Razorpay when payment-service exists, and drop testPay.
  */
 export default function CheckoutPage() {
   const { bookingId } = useParams();
   const navigate = useNavigate();
   const { data: booking, loading, error, reload } = useFetch(() => bookingApi.get(bookingId), [bookingId]);
-  const countdown = useCountdown(booking?.status === 'HOLD' || booking?.status === 'PENDING_PAYMENT' ? booking.holdExpiresAt : null);
+  const countdown = useCountdown(
+    booking?.status === 'HOLD' || booking?.status === 'PENDING_PAYMENT' ? booking.holdExpiresAt : null,
+  );
 
   const { submit: cancel, submitting: cancelling, error: cancelError } = useSubmit(async () => {
     await bookingApi.cancel(bookingId);
     reload();
   });
 
-  const { submit: payForTest, submitting: paying, error: payError } = useSubmit(async () => {
+  const { submit: pay, submitting: paying, error: payError } = useSubmit(async () => {
     await bookingApi.testPay(bookingId);
     navigate(`/booking/success/${bookingId}`);
   });
 
   const expired = booking && booking.status !== 'CONFIRMED' && countdown?.seconds === 0;
+  const payable = booking && (booking.status === 'HOLD' || booking.status === 'PENDING_PAYMENT') && !expired;
 
   return (
     <DataState loading={loading} error={error}>
       {booking && (
         <>
-          <PageHeader title="Checkout" subtitle={booking.studioName}>
-            <StatusBadge value={booking.status} />
-          </PageHeader>
-
-          <div className="card">
-            <dl className="detail-facts">
-              <dt>When</dt>
-              <dd>
-                {formatDateTime(booking.startTime, booking.timezone)} to {formatDateTime(booking.endTime, booking.timezone)}
-              </dd>
-              <dt>Price</dt>
-              <dd>{formatPrice(booking.totalAmount)}</dd>
-            </dl>
-
-            {countdown && !expired && (
-              <Alert type="warning" message={`This slot is held for you for ${countdown.text} more.`} />
-            )}
-            {expired && <Alert type="error" message="The hold has run out and the slot is free again. Go back and pick a slot again." />}
-            {booking.status === 'CANCELLED' && <Alert type="info" message="This booking is cancelled." />}
-            {booking.status === 'CONFIRMED' && <Alert type="success" message="This booking is confirmed." />}
-            {booking.status === 'HOLD' && !expired && (
-              <Alert type="info" message="Test mode: no real payment is taken. The Pay button just confirms the booking." />
-            )}
-
-            <Alert type="error" message={cancelError || payError} />
-            <div className="row mt-4">
-              {(booking.status === 'HOLD' || booking.status === 'PENDING_PAYMENT') && !expired && (
-                <>
-                  <Button disabled={paying || cancelling} onClick={() => payForTest()}>
-                    {paying ? 'Confirming...' : `Pay ${formatPrice(booking.totalAmount)} (test)`}
-                  </Button>
-                  <Button variant="outline" disabled={paying || cancelling} onClick={() => cancel()}>
-                    {cancelling ? 'Cancelling...' : 'Cancel this hold'}
-                  </Button>
-                </>
-              )}
-              <Link to="/account/bookings">My bookings</Link>
+          <div className="page-header">
+            <div className="page-header-text">
+              <h1>Confirm and pay</h1>
+              <p>{booking.studioName}</p>
             </div>
+            <StatusBadge value={booking.status} />
+          </div>
+
+          {countdown && !expired && (
+            <div className="hold-banner">
+              <span>This slot is held for you. Finish payment to lock it in.</span>
+              <span className="hold-clock">{countdown.text}</span>
+            </div>
+          )}
+          {expired && (
+            <Alert type="error" message="The hold ran out and the slot is free again. Pick a slot once more to continue." />
+          )}
+          {booking.status === 'CANCELLED' && <Alert type="info" message="This booking was cancelled." />}
+          {booking.status === 'CONFIRMED' && <Alert type="success" message="This booking is confirmed. See you on set." />}
+
+          <div className="checkout-layout mt-5">
+            <div>
+              <section className="card">
+                <h2 className="card-title">Your shoot</h2>
+                <dl className="detail-facts">
+                  <dt>Space</dt>
+                  <dd>{booking.studioName}</dd>
+                  <dt>Starts</dt>
+                  <dd>{formatDateTime(booking.startTime, booking.timezone)}</dd>
+                  <dt>Ends</dt>
+                  <dd>{formatDateTime(booking.endTime, booking.timezone)}</dd>
+                </dl>
+              </section>
+
+              <section className="card">
+                <h2 className="card-title">Payment</h2>
+                {payable ? (
+                  <>
+                    <Alert
+                      type="warning"
+                      message="Test mode: no money is taken. This button confirms the booking so the flow can be tried end to end."
+                    />
+                    <Alert type="error" message={cancelError || payError} />
+                    <Button block size="lg" disabled={paying || cancelling} onClick={() => pay()}>
+                      {paying ? 'Confirming…' : `Pay ${formatPrice(booking.totalAmount)}`}
+                    </Button>
+                    <div className="pay-methods">
+                      <span>Secured by</span>
+                      <span className="pay-chip">UPI</span>
+                      <span className="pay-chip">CARDS</span>
+                      <span className="pay-chip">NETBANKING</span>
+                    </div>
+                    <div className="row mt-4">
+                      <Button variant="ghost" size="sm" disabled={paying || cancelling} onClick={() => cancel()}>
+                        {cancelling ? 'Releasing…' : 'Release this slot'}
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-muted" style={{ marginBottom: 0 }}>
+                    There is nothing left to pay on this booking.{' '}
+                    <Link to="/account/bookings">Go to my bookings</Link>
+                  </p>
+                )}
+              </section>
+            </div>
+
+            <aside className="checkout-summary">
+              <div className="booking-card">
+                <h2 className="card-title">Price</h2>
+                <dl style={{ margin: 0 }}>
+                  <div className="line-item">
+                    <dt>Space hire</dt>
+                    <dd>{formatPrice(booking.totalAmount)}</dd>
+                  </div>
+                  <div className="line-item">
+                    <dt>Platform fee</dt>
+                    <dd>Included</dd>
+                  </div>
+                  <div className="line-item line-total">
+                    <dt>Total</dt>
+                    <dd>{formatPrice(booking.totalAmount)}</dd>
+                  </div>
+                </dl>
+
+                <div className="assurance">
+                  <div className="assurance-title">What happens next</div>
+                  <ul className="assurance-list">
+                    <li>Booking confirmed instantly</li>
+                    <li>Owner gets your shoot details</li>
+                    <li>Cancel per the space&apos;s policy</li>
+                  </ul>
+                </div>
+              </div>
+            </aside>
           </div>
         </>
       )}

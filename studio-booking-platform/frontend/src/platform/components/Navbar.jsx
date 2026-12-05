@@ -14,7 +14,7 @@ export default function Navbar() {
 
   const linkClass = ({ isActive }) => (isActive ? 'navbar-link active' : 'navbar-link');
   const studiosLinkClass = ({ isActive }) =>
-    isActive || location.pathname === '/' ? 'navbar-link active' : 'navbar-link';
+    isActive || location.pathname.startsWith('/studios') ? 'navbar-link active' : 'navbar-link';
   const closeMenu = () => setMenuOpen(false);
 
   async function handleLogout() {
@@ -27,6 +27,7 @@ export default function Navbar() {
     <header className="navbar">
       <div className="container navbar-inner">
         <Link to="/" className="navbar-brand" onClick={closeMenu}>
+          <span className="navbar-mark">SB</span>
           Studio Booking
         </Link>
 
@@ -37,10 +38,10 @@ export default function Navbar() {
         <div className={menuOpen ? 'navbar-menu open' : 'navbar-menu'} onClick={closeMenu}>
           <nav className="navbar-links">
             <NavLink to="/studios" className={studiosLinkClass}>
-              Find a studio
+              Find a space
             </NavLink>
             <NavLink to="/list-your-studio" className={linkClass}>
-              List your studio
+              List your space
             </NavLink>
             {isLoggedIn && (
               <NavLink to="/account/bookings" className={linkClass}>

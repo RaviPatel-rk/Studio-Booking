@@ -1,13 +1,15 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import Alert from '@/shared/components/Alert';
 import Button from '@/shared/components/Button';
 import CheckboxGroup from '@/shared/components/CheckboxGroup';
 import DataState from '@/shared/components/DataState';
 import EmptyState from '@/shared/components/EmptyState';
 import FormField from '@/shared/components/FormField';
-import PageHeader from '@/shared/components/PageHeader';
+import LocationPicker from '@/shared/components/LocationPicker';
 import Pagination from '@/shared/components/Pagination';
-import { PAGE_SIZE } from '@/shared/constants';
+import { DISTRICTS, PAGE_SIZE, SHOOT_TYPES, SPACE_TYPES } from '@/shared/constants';
+import { useClickOutside } from '@/shared/hooks/useClickOutside';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { useFetch } from '@/shared/hooks/useFetch';
 import { publicStudioApi } from '../api/publicStudioApi';
@@ -19,126 +21,233 @@ const SORT_OPTIONS = [
   { value: 'name', label: 'Name (A to Z)' },
 ];
 
-const EMPTY_FILTERS = { q: '', city: '', category: '', minCapacity: '', minPrice: '', maxPrice: '', sort: 'newest' };
-
 /**
- * Route: /studios - public search.
- * Not available yet because the backend has no rating or booking data:
- * rating / popularity sort and the "available on this date" filter.
+ * Route: /studios - public search. Every filter lives in the URL, so a result
+ * list can be linked, shared and reopened.
+ *
+ * Still waiting on the backend: sort by price, rating and availability filters
+ * (no reviews or cross-studio availability search yet), and `space`, which has
+ * no column on studio-service - see SPACE_TYPES.
  */
 export default function StudioSearchPage() {
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [params, setParams] = useSearchParams();
   const [amenityIds, setAmenityIds] = useState([]);
-  const [page, setPage] = useState(0);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [whereOpen, setWhereOpen] = useState(false);
   const catalog = useCatalog();
 
-  // Wait until typing stops so every key press does not call the server.
+  const closeWhere = useCallback(() => setWhereOpen(false), []);
+  const whereRef = useClickOutside(whereOpen, closeWhere);
+
+  const cities = useMemo(() => (params.get('cities') || '').split(',').filter(Boolean), [params]);
+  const shoot = params.get('shoot') || '';
+  const space = params.get('space') || '';
+  const page = Number(params.get('page') || 0);
+  const filters = {
+    q: params.get('q') || '',
+    minCapacity: params.get('minCapacity') || '',
+    minPrice: params.get('minPrice') || '',
+    maxPrice: params.get('maxPrice') || '',
+    sort: params.get('sort') || 'newest',
+  };
+
+  // A shoot type is a producer-facing label; the backend filters on category.
+  const category = SHOOT_TYPES.find((type) => type.value === shoot)?.category || '';
+
   const typedText = useDebouncedValue(
-    `${filters.q}|${filters.city}|${filters.minCapacity}|${filters.minPrice}|${filters.maxPrice}`,
+    `${filters.q}|${filters.minCapacity}|${filters.minPrice}|${filters.maxPrice}`,
   );
 
   const { data, loading, error } = useFetch(
     () =>
       publicStudioApi.search({
         ...filters,
+        category,
+        cities,
         amenities: amenityIds,
         page,
         size: PAGE_SIZE,
       }),
-    [typedText, filters.category, filters.sort, amenityIds, page],
+    [typedText, category, cities.join(','), filters.sort, amenityIds, page],
   );
 
-  function handleFilterChange(event) {
-    setFilters((previous) => ({ ...previous, [event.target.name]: event.target.value }));
-    setPage(0);
+  /** Writes one filter into the URL and resets paging. */
+  function update(key, value) {
+    const next = new URLSearchParams(params);
+    if (value === '' || value === null || value === undefined) next.delete(key);
+    else next.set(key, value);
+    next.delete('page');
+    setParams(next, { replace: true });
   }
 
-  function handleAmenityChange(ids) {
-    setAmenityIds(ids);
-    setPage(0);
+  function toggleCity(value) {
+    const next = cities.includes(value) ? cities.filter((city) => city !== value) : [...cities, value];
+    update('cities', next.join(','));
   }
 
-  function clearFilters() {
-    setFilters(EMPTY_FILTERS);
+  function clearAll() {
+    setParams(new URLSearchParams(), { replace: true });
     setAmenityIds([]);
-    setPage(0);
   }
 
-  const categoryOptions = [
-    { value: '', label: 'All categories' },
-    ...catalog.categories.map((category) => ({ value: category.name, label: category.name })),
-  ];
+  const whereLabel =
+    cities.length === 0
+      ? 'All locations'
+      : cities.length === 1
+        ? DISTRICTS.find((d) => d.value === cities[0])?.label || cities[0]
+        : `${cities.length} locations`;
+
+  const hasFilters = cities.length > 0 || shoot || space || amenityIds.length > 0 || Object.values(filters).some((value) => value && value !== 'newest');
 
   return (
     <>
-      <PageHeader title="Find a studio" subtitle="Photography, music, podcasts, dance and more across India." />
+      {/* Sticky filter bar ------------------------------------------------ */}
+      <div className="filter-bar full-bleed">
+        <div className="container filter-row">
+          <input
+            className="input"
+            style={{ maxWidth: 260 }}
+            placeholder="Search by name"
+            value={filters.q}
+            onChange={(event) => update('q', event.target.value)}
+            aria-label="Search by name"
+          />
 
-      <div className="card">
-        <div className="search-filters">
-          <FormField label="Name" name="q" value={filters.q} onChange={handleFilterChange} placeholder="Search by name" />
-          <FormField label="City" name="city" value={filters.city} onChange={handleFilterChange} placeholder="e.g. Noida" />
-          <FormField label="Category" name="category" value={filters.category} onChange={handleFilterChange} options={categoryOptions} />
-          <FormField
-            label="Minimum capacity"
-            name="minCapacity"
-            type="number"
-            min={1}
-            value={filters.minCapacity}
-            onChange={handleFilterChange}
-          />
-          <FormField
-            label="Min price per hour (₹)"
-            name="minPrice"
-            type="number"
-            min={0}
-            value={filters.minPrice}
-            onChange={handleFilterChange}
-          />
-          <FormField
-            label="Max price per hour (₹)"
-            name="maxPrice"
-            type="number"
-            min={0}
-            value={filters.maxPrice}
-            onChange={handleFilterChange}
-          />
-          <FormField label="Sort by" name="sort" value={filters.sort} onChange={handleFilterChange} options={SORT_OPTIONS} />
-          <div className="field">
-            <Button variant="outline" onClick={clearFilters}>
-              Clear filters
+          <div className="picker" ref={whereRef}>
+            <Button variant={cities.length ? 'secondary' : 'outline'} onClick={() => setWhereOpen((open) => !open)}>
+              {whereLabel} ▾
             </Button>
+            {whereOpen && (
+              <div className="sb-pop">
+                <LocationPicker
+                  selected={cities}
+                  onToggle={toggleCity}
+                  onClear={() => update('cities', '')}
+                  onDone={closeWhere}
+                />
+              </div>
+            )}
           </div>
+
+          <div className="filter-sep" />
+
+          <div className="chip-row chip-scroll" style={{ flex: 1 }}>
+            {SHOOT_TYPES.map((type) => (
+              <button
+                key={type.value}
+                type="button"
+                className={shoot === type.value ? 'chip is-active' : 'chip'}
+                onClick={() => update('shoot', shoot === type.value ? '' : type.value)}
+              >
+                {type.label}
+              </button>
+            ))}
+          </div>
+
+          <Button variant={moreOpen ? 'secondary' : 'outline'} onClick={() => setMoreOpen((open) => !open)}>
+            Filters
+          </Button>
+          {hasFilters && (
+            <Button variant="ghost" onClick={clearAll}>
+              Clear all
+            </Button>
+          )}
         </div>
 
-        {catalog.amenities.length > 0 && (
-          <div className="filter-amenities">
-            <CheckboxGroup
-              legend="Amenities (studio must have all)"
-              items={catalog.amenities.map((amenity) => ({ id: amenity.id, label: amenity.name }))}
-              selectedIds={amenityIds}
-              onChange={handleAmenityChange}
-            />
+        {moreOpen && (
+          <div className="container">
+            <div className="drawer-panel">
+              <FormField
+                label="Minimum capacity"
+                name="minCapacity"
+                type="number"
+                min={1}
+                value={filters.minCapacity}
+                onChange={(event) => update('minCapacity', event.target.value)}
+              />
+              <FormField
+                label="Min price per hour (₹)"
+                name="minPrice"
+                type="number"
+                min={0}
+                value={filters.minPrice}
+                onChange={(event) => update('minPrice', event.target.value)}
+              />
+              <FormField
+                label="Max price per hour (₹)"
+                name="maxPrice"
+                type="number"
+                min={0}
+                value={filters.maxPrice}
+                onChange={(event) => update('maxPrice', event.target.value)}
+              />
+              <FormField
+                label="Space type"
+                name="space"
+                value={space}
+                onChange={(event) => update('space', event.target.value)}
+                options={[{ value: '', label: 'Any' }, ...SPACE_TYPES.map((type) => ({ value: type.value, label: type.label }))]}
+              />
+              <FormField
+                label="Sort by"
+                name="sort"
+                value={filters.sort}
+                onChange={(event) => update('sort', event.target.value)}
+                options={SORT_OPTIONS}
+              />
+            </div>
+
+            {catalog.amenities.length > 0 && (
+              <CheckboxGroup
+                legend="Must have"
+                items={catalog.amenities.map((amenity) => ({ id: amenity.id, label: amenity.name }))}
+                selectedIds={amenityIds}
+                onChange={setAmenityIds}
+              />
+            )}
           </div>
         )}
       </div>
 
-      <div className="mt-5">
+      {/* Results ----------------------------------------------------------- */}
+      <div style={{ paddingTop: 'var(--space-6)' }}>
+        {space && (
+          <Alert
+            type="info"
+            message="Studio and live-location are shown for browsing only. Studio-service has no space type yet, so this filter does not narrow the list."
+          />
+        )}
+
         <DataState loading={loading} error={error}>
+          <div className="results-head">
+            <p className="results-count">
+              <strong>{data?.totalElements ?? 0}</strong> {data?.totalElements === 1 ? 'space' : 'spaces'}
+              {cities.length > 0 && ` in ${whereLabel}`}
+            </p>
+          </div>
+
           {data?.content.length === 0 ? (
-            <EmptyState title="No studios found" message="Try fewer filters or a different city.">
-              <Link to="/studios" onClick={clearFilters}>
-                Show all studios
+            <EmptyState title="Nothing matches that yet" message="Try fewer filters, another district, or a wider date.">
+              <Link to="/studios" onClick={clearAll}>
+                Show all spaces
               </Link>
             </EmptyState>
           ) : (
             <>
-              <p className="text-muted">{data?.totalElements} studios found</p>
               <div className="studio-grid">
                 {data?.content.map((studio) => (
                   <StudioCard key={studio.id} studio={studio} />
                 ))}
               </div>
-              <Pagination page={page} totalPages={data?.totalPages} onChange={setPage} />
+              <Pagination
+                page={page}
+                totalPages={data?.totalPages}
+                onChange={(next) => {
+                  const updated = new URLSearchParams(params);
+                  updated.set('page', next);
+                  setParams(updated, { replace: true });
+                }}
+              />
             </>
           )}
         </DataState>

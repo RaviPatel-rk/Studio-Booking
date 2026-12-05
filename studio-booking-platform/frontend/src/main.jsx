@@ -7,6 +7,7 @@ import { AuthProvider } from './services/auth/context/AuthContext';
 // Global look first (theme, buttons, borders), then layout, then each service's own styles.
 import './styles/main.css';
 import './styles/layout.css';
+import './styles/marketplace.css';
 import './services/auth/auth.css';
 import './services/studio/studio.css';
 

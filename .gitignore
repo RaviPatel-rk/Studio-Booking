@@ -1,0 +1,26 @@
+# Java / Maven
+target/
+*.class
+*.log
+
+# Logs
+logs/
+
+# Node / frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+.env
+.env.local
+.env.*.local
+
+# Eclipse workspace (IDE cache, not project source)
+workspace/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Editors
+*.swp

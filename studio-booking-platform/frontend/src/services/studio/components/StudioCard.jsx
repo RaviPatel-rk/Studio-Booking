@@ -8,26 +8,38 @@ export default function StudioCard({ studio }) {
 
   return (
     <Link to={link} className="studio-card">
-      {studio.primaryImageUrl ? (
-        <img className="studio-card-image" src={studio.primaryImageUrl} alt={studio.name} loading="lazy" />
-      ) : (
-        <div className="studio-card-image-empty">No photo yet</div>
-      )}
+      <div className="studio-card-media">
+        {studio.primaryImageUrl ? (
+          <img className="studio-card-image" src={studio.primaryImageUrl} alt={studio.name} loading="lazy" />
+        ) : (
+          <div className="studio-card-image-empty">Photos coming soon</div>
+        )}
+      </div>
 
       <div className="studio-card-body">
         <h3 className="studio-card-title">{studio.name}</h3>
-        <p className="text-muted">{formatLocation(studio.city, studio.state)}</p>
-        {studio.capacity && <p className="text-muted">Up to {studio.capacity} people</p>}
-        <p className="studio-card-price">
-          {studio.hourlyPrice === null ? 'Price on request' : `${formatPrice(studio.hourlyPrice)} / hour`}
-        </p>
+        <p className="studio-card-where">{formatLocation(studio.city, studio.state)}</p>
 
         <div className="studio-card-meta">
-          {studio.categories.map((category) => (
+          {studio.capacity && <span className="badge">Up to {studio.capacity} people</span>}
+          {studio.categories.slice(0, 2).map((category) => (
             <span key={category} className="badge badge-brand">
               {category}
             </span>
           ))}
+        </div>
+
+        <div className="studio-card-foot">
+          <span className="studio-card-price">
+            {studio.hourlyPrice === null ? (
+              'Price on request'
+            ) : (
+              <>
+                <span className="studio-card-price-from">From</span>
+                {formatPrice(studio.hourlyPrice)} <small>/ hour</small>
+              </>
+            )}
+          </span>
         </div>
       </div>
     </Link>
