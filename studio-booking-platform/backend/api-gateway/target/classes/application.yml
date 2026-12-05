@@ -1,0 +1,11 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  config:
+    # Everything else (Eureka URL, JWT issuer and signing key, actuator exposure) comes from the config server:
+    # config-repo/application.properties and config-repo/api-gateway.properties.
+    # Startup fails if the config server is not reachable.
+    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"

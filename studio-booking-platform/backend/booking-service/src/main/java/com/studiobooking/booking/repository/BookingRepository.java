@@ -1,0 +1,62 @@
+package com.studiobooking.booking.repository;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+import com.studiobooking.booking.entity.Booking;
+import com.studiobooking.booking.entity.BookingStatus;
+import com.studiobooking.booking.entity.CancelledBy;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
+
+public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpecificationExecutor<Booking> {
+
+    /** Row lock for every status change, so a payment confirmation and the expiry job cannot cross each other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.id = :id")
+    Optional<Booking> findByIdForUpdate(@Param("id") Long id);
+
+    /** Bookings of one studio whose blocked range overlaps from..to (touching ends do not overlap). */
+    @Query("select b from Booking b where b.studioId = :studioId and b.status in :statuses "
+            + "and b.startTime < :to and b.blockedUntil > :from order by b.startTime")
+    List<Booking> findBlocking(@Param("studioId") Long studioId, @Param("statuses") Collection<BookingStatus> statuses,
+                               @Param("from") Instant from, @Param("to") Instant to);
+
+    boolean existsByStudioIdAndStatusInAndStartTimeLessThanAndBlockedUntilGreaterThan(
+            Long studioId, Collection<BookingStatus> statuses, Instant to, Instant from);
+
+    /** An owner's bookings that overlap from..to, for the calendar. */
+    @Query("select b from Booking b where b.ownerId = :ownerId and b.status in :statuses "
+            + "and b.startTime < :to and b.endTime > :from order by b.startTime")
+    List<Booking> findForCalendar(@Param("ownerId") Long ownerId, @Param("statuses") Collection<BookingStatus> statuses,
+                                  @Param("from") Instant from, @Param("to") Instant to);
+
+    long countByCustomerIdAndStatusIn(Long customerId, Collection<BookingStatus> statuses);
+
+    long countByOwnerIdAndStatus(Long ownerId, BookingStatus status);
+
+    long countByOwnerIdAndStatusAndStartTimeAfter(Long ownerId, BookingStatus status, Instant after);
+
+    @Query("select coalesce(sum(b.totalAmount), 0) from Booking b where b.ownerId = :ownerId and b.status in :statuses")
+    BigDecimal sumAmountByOwnerAndStatusIn(@Param("ownerId") Long ownerId,
+                                           @Param("statuses") Collection<BookingStatus> statuses);
+
+    /** Cancels every unpaid booking whose hold has run out. Returns how many were cancelled. */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Booking b set b.status = :cancelled, b.cancelledAt = :now, b.cancelledBy = :by, "
+            + "b.cancelReason = :reason, b.holdExpiresAt = null, b.updatedAt = :now "
+            + "where b.status in :unpaid and b.holdExpiresAt < :now")
+    int cancelExpired(@Param("now") Instant now, @Param("cancelled") BookingStatus cancelled,
+                      @Param("by") CancelledBy by, @Param("reason") String reason,
+                      @Param("unpaid") Collection<BookingStatus> unpaid);
+}

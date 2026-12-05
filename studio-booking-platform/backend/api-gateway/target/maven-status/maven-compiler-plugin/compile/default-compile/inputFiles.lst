@@ -1,0 +1,4 @@
+C:\SpringBoot\Bob\java_project_bob_17\TestingProject\studio-booking-platform\backend\api-gateway\src\main\java\com\studiobooking\gateway\ApiGatewayApplication.java
+C:\SpringBoot\Bob\java_project_bob_17\TestingProject\studio-booking-platform\backend\api-gateway\src\main\java\com\studiobooking\gateway\config\GatewayRoutesConfig.java
+C:\SpringBoot\Bob\java_project_bob_17\TestingProject\studio-booking-platform\backend\api-gateway\src\main\java\com\studiobooking\gateway\config\SecurityConfig.java
+C:\SpringBoot\Bob\java_project_bob_17\TestingProject\studio-booking-platform\backend\api-gateway\src\main\java\com\studiobooking\gateway\filter\IdentityHeaderFilter.java

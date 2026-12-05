@@ -1,0 +1,55 @@
+.auth-card {
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+.auth-card-wide {
+  max-width: 640px;
+}
+
+/* The card pages are narrow, so keep the stacked cards centred like the login form. */
+.auth-card-wide + .auth-card-wide {
+  margin-top: var(--space-5);
+}
+
+.auth-footer {
+  margin-top: var(--space-4);
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.auth-links {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+  font-size: 0.9rem;
+}
+
+.verify-box {
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+  background: var(--color-bg);
+  border: var(--border);
+  border-radius: var(--radius);
+}
+
+.verify-box-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  font-weight: 600;
+}
+
+.verify-box .row .field {
+  flex: 1;
+  min-width: 140px;
+  margin-bottom: 0;
+}
+
+.role-editor {
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-bg);
+}

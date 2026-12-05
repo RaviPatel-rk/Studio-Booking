@@ -1,0 +1,74 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          # External folder(s) holding <service-name>.properties / <service-name>-<profile>.properties
+          # (and application.properties for values shared by all services).
+          # Comma-separated for several folders, e.g. file:/opt/studio/config/,file:/opt/studio/secrets/
+          search-locations: ${CONFIG_SEARCH_LOCATIONS:file:./config-repo/}
+
+# Log file location (same idea as logging.file.path in the reference config server).
+# Override LOG_PATH per environment, e.g. C:/studio-logs or /data/appserver/logs
+logging:
+  file:
+    path: ${LOG_PATH:./logs}/${spring.application.name}
+    name: ${logging.file.path}/${spring.application.name}.log
+  pattern:
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  level:
+    org.springframework.web: ERROR
+    web: INFO
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    # Eureka uses this URL to decide if the instance is UP.
+    health-check-url-path: /actuator/health
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,env,configprops,loggers
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,diskSpace
+  health:
+    diskspace:
+      enabled: true
+  info:
+    env:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+info:
+  app:
+    name: ${spring.application.name}
+    description: Central configuration server for the studio booking platform
+    config-locations: ${spring.cloud.config.server.native.search-locations}

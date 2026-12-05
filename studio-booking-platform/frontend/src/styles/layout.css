@@ -1,0 +1,45 @@
+/* layout.css - page frames: navbar, footer and the owner/admin dashboard shell.
+   Colours, borders and radii come from the variables in main.css. */
+
+.app-shell { display: flex; flex-direction: column; min-height: 100vh; }
+.app-main { flex: 1; padding: var(--space-6) 0; }
+
+/* Navbar */
+.navbar { background: var(--color-surface); border-bottom: var(--border); }
+.navbar-inner { display: flex; align-items: center; gap: var(--space-5); min-height: 64px; }
+.navbar-brand { font-size: 1.2rem; font-weight: 800; color: var(--color-primary); }
+.navbar-brand:hover { text-decoration: none; }
+.navbar-toggle { display: none; margin-left: auto; }
+.navbar-menu { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.navbar-links,
+.navbar-actions { display: flex; align-items: center; gap: var(--space-4); }
+.navbar-link { font-weight: 600; color: var(--color-text-muted); }
+.navbar-link:hover,
+.navbar-link.active { color: var(--color-primary); text-decoration: none; }
+.navbar-user { font-size: 0.9rem; color: var(--color-text-muted); }
+
+/* Footer */
+.footer { padding: var(--space-5) 0; color: var(--color-text-muted); background: var(--color-surface); border-top: var(--border); font-size: 0.9rem; }
+.footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); }
+
+/* Dashboard shell (owner and admin) */
+.dashboard { display: grid; grid-template-columns: 240px 1fr; gap: var(--space-5); align-items: start; }
+.sidebar { position: sticky; top: var(--space-4); padding: var(--space-4); background: var(--color-surface); border: var(--border); border-radius: var(--radius-lg); }
+.sidebar-title { margin-bottom: var(--space-3); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-muted); }
+.sidebar-nav { display: flex; flex-direction: column; gap: var(--space-1); }
+.sidebar-link { padding: var(--space-2) var(--space-3); font-weight: 600; color: var(--color-text); border-radius: var(--radius); }
+.sidebar-link:hover { background: var(--color-primary-soft); text-decoration: none; }
+.sidebar-link.active { color: #fff; background: var(--color-primary); }
+.dashboard-content { min-width: 0; }
+
+@media (max-width: 860px) {
+  .navbar-inner { flex-wrap: wrap; padding: var(--space-3) var(--space-4); }
+  .navbar-toggle { display: inline-flex; }
+  .navbar-menu { display: none; flex-direction: column; align-items: flex-start; width: 100%; }
+  .navbar-menu.open { display: flex; }
+  .navbar-links,
+  .navbar-actions { flex-direction: column; align-items: flex-start; }
+  .dashboard { grid-template-columns: 1fr; }
+  .sidebar { position: static; }
+  .sidebar-nav { flex-direction: row; flex-wrap: wrap; }
+}

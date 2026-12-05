@@ -1,0 +1,4 @@
+com\studiobooking\gateway\ApiGatewayApplication.class
+com\studiobooking\gateway\filter\IdentityHeaderFilter.class
+com\studiobooking\gateway\config\GatewayRoutesConfig.class
+com\studiobooking\gateway\config\SecurityConfig.class

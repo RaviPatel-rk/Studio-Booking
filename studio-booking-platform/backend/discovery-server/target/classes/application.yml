@@ -1,0 +1,15 @@
+server:
+  port: 8761
+
+spring:
+  application:
+    name: discovery-server
+  config:
+    # Actuator/monitoring settings come from the config server (config-repo/application.properties).
+    # Startup fails if the config server is not reachable, so start config-server first.
+    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+
+eureka:
+  client:
+    register-with-eureka: false
+    fetch-registry: false

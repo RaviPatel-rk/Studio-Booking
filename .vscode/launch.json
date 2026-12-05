@@ -1,0 +1,54 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "1 config-server",
+      "request": "launch",
+      "mainClass": "com.studiobooking.config.ConfigServerApplication",
+      "projectName": "config-server",
+      "cwd": "${workspaceFolder}/studio-booking-platform/backend/config-server"
+    },
+    {
+      "type": "java",
+      "name": "2 discovery-server",
+      "request": "launch",
+      "mainClass": "com.studiobooking.discovery.DiscoveryServerApplication",
+      "projectName": "discovery-server"
+    },
+    {
+      "type": "java",
+      "name": "3 auth-service (dev profile)",
+      "request": "launch",
+      "mainClass": "com.studiobooking.auth.AuthServiceApplication",
+      "projectName": "auth-service",
+      "env": {
+        "SPRING_PROFILES_ACTIVE": "dev",
+        "BOOTSTRAP_ADMIN_EMAIL": "admin@example.com",
+        "BOOTSTRAP_ADMIN_PHONE": "9999999999",
+        "BOOTSTRAP_ADMIN_PASSWORD": "Admin@12345"
+      }
+    },
+    {
+      "type": "java",
+      "name": "4 studio-service",
+      "request": "launch",
+      "mainClass": "com.studiobooking.studio.StudioServiceApplication",
+      "projectName": "studio-service"
+    },
+    {
+      "type": "java",
+      "name": "5 booking-service",
+      "request": "launch",
+      "mainClass": "com.studiobooking.booking.BookingServiceApplication",
+      "projectName": "booking-service"
+    },
+    {
+      "type": "java",
+      "name": "6 api-gateway",
+      "request": "launch",
+      "mainClass": "com.studiobooking.gateway.ApiGatewayApplication",
+      "projectName": "api-gateway"
+    }
+  ]
+}
