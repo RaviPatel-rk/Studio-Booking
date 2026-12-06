@@ -57,6 +57,99 @@
 .navbar-loc-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .navbar-loc-caret { color: var(--ink-400); font-size: 0.7rem; }
 
+/* Notification bell ---------------------------------------------------------- */
+/* Lives in .navbar-actions, so it is right-aligned with the account controls on
+   desktop and sits with them in the opened menu on mobile. */
+.bell { position: relative; flex: none; }
+.bell-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--ink-600);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.bell-btn:hover { background: var(--brand-50); color: var(--brand-700); }
+.bell-btn svg { width: 21px; height: 21px; }
+.bell-badge {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 17px;
+  text-align: center;
+  color: #fff;
+  background: var(--color-danger);
+  border: 2px solid var(--paper);
+  border-radius: 999px;
+}
+.bell-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 360px;
+  max-width: calc(100vw - 2 * var(--gutter));
+  background: var(--paper);
+  border: var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.bell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border);
+}
+.bell-title { font-size: 0.9rem; font-weight: 700; color: var(--ink-900); }
+.bell-mark {
+  padding: 0;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--brand-700);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.bell-mark:hover { text-decoration: underline; }
+.bell-list { max-height: 400px; overflow-y: auto; }
+.bell-empty { margin: 0; padding: var(--space-5) var(--space-4); font-size: 0.85rem; color: var(--ink-400); text-align: center; }
+.bell-item {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: var(--border);
+  cursor: pointer;
+}
+.bell-item:last-child { border-bottom: 0; }
+.bell-item:hover { background: var(--brand-50); }
+.bell-item.is-unread { background: var(--brand-50); }
+.bell-item.is-unread:hover { background: var(--brand-100); }
+.bell-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; background: var(--brand-600); border-radius: 50%; }
+.bell-item-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bell-item-title { font-size: 0.86rem; font-weight: 700; color: var(--ink-900); }
+.bell-item-text { font-size: 0.83rem; line-height: 1.4; color: var(--ink-600); }
+.bell-item-time { font-size: 0.74rem; color: var(--ink-400); }
+/* When the bell has no unread dot, keep the text aligned with the ones that do. */
+.bell-item:not(.is-unread) .bell-item-body { padding-left: calc(8px + var(--space-2)); }
+
 .navbar-toggle { display: none; margin-left: auto; }
 .navbar-menu { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .navbar-links, .navbar-actions { display: flex; align-items: center; gap: var(--space-2); }

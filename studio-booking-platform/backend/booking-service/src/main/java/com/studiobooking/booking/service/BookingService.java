@@ -47,19 +47,22 @@ public class BookingService {
 
     private final BookingRepository bookingRepository;
     private final StudioClient studioClient;
+    private final NotificationService notificationService;
     private final Clock clock;
     private final int holdMinutes;
     private final int paymentWindowMinutes;
     private final int maxOpenHolds;
     private final boolean testPaymentEnabled;
 
-    public BookingService(BookingRepository bookingRepository, StudioClient studioClient, Clock clock,
+    public BookingService(BookingRepository bookingRepository, StudioClient studioClient,
+                          NotificationService notificationService, Clock clock,
                           @Value("${app.booking.hold-minutes:10}") int holdMinutes,
                           @Value("${app.booking.payment-window-minutes:15}") int paymentWindowMinutes,
                           @Value("${app.booking.max-open-holds:3}") int maxOpenHolds,
                           @Value("${app.booking.test-payment-enabled:false}") boolean testPaymentEnabled) {
         this.bookingRepository = bookingRepository;
         this.studioClient = studioClient;
+        this.notificationService = notificationService;
         this.clock = clock;
         this.holdMinutes = holdMinutes;
         this.paymentWindowMinutes = paymentWindowMinutes;
@@ -141,7 +144,14 @@ public class BookingService {
         } else {
             throw notFound();
         }
+        // The owner is only told when a *confirmed* booking they were alerted about is cancelled by someone else;
+        // a hold lapsing, or the owner cancelling their own booking, is not news to them. `before` is read before
+        // the state change, and cancel() is a no-op once already cancelled, so no duplicate alert on a retry.
+        BookingStatus before = booking.getStatus();
         booking.cancel(by, trimToNull(reason), clock.instant());
+        if (before == BookingStatus.CONFIRMED && by != CancelledBy.OWNER) {
+            notificationService.bookingCancelled(booking, by);
+        }
         return BookingResponse.from(booking);
     }
 
@@ -164,7 +174,11 @@ public class BookingService {
                 && booking.getHoldExpiresAt().isBefore(now)) {
             throw new ApiException(HttpStatus.CONFLICT, "The hold has expired. Please pick the slot again.");
         }
+        boolean wasUnconfirmed = booking.getStatus() != BookingStatus.CONFIRMED;
         booking.confirm(now);
+        if (wasUnconfirmed) {
+            notificationService.bookingConfirmed(booking);
+        }
         return BookingResponse.from(booking);
     }
 
@@ -212,7 +226,12 @@ public class BookingService {
     @Transactional
     public BookingResponse confirm(Long id) {
         Booking booking = lock(id);
+        // Only alert the owner on the real transition, not on every webhook retry (confirm is idempotent).
+        boolean wasUnconfirmed = booking.getStatus() != BookingStatus.CONFIRMED;
         booking.confirm(clock.instant());
+        if (wasUnconfirmed) {
+            notificationService.bookingConfirmed(booking);
+        }
         return BookingResponse.from(booking);
     }
 

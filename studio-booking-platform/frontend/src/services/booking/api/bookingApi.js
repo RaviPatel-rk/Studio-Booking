@@ -22,3 +22,14 @@ export const bookingApi = {
   ownerCalendar: (params) => unwrap(apiClient.get('/owner/calendar', { params })),
   listForAdmin: (params) => unwrap(apiClient.get('/admin/bookings', { params })),
 };
+
+/**
+ * The owner's booking alerts (booking-service). The bell polls `unreadCount`, and opens the dropdown with `list`.
+ * Scoped to the caller on the server, so there is no user id to pass.
+ */
+export const notificationApi = {
+  list: (params) => unwrap(apiClient.get('/owner/notifications', { params })),
+  unreadCount: () => unwrap(apiClient.get('/owner/notifications/unread-count')),
+  markRead: (id) => unwrap(apiClient.post(`/owner/notifications/${id}/read`)),
+  markAllRead: () => unwrap(apiClient.post('/owner/notifications/read-all')),
+};

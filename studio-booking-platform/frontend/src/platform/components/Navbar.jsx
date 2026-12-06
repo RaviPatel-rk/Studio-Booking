@@ -7,6 +7,7 @@ import { DISTRICTS, ROLES } from '@/shared/constants';
 import { useClickOutside } from '@/shared/hooks/useClickOutside';
 import { useLocationPreference } from '@/shared/hooks/useLocationPreference';
 import { useAuth } from '@/services/auth/context/AuthContext';
+import NotificationBell from '@/services/booking/components/NotificationBell';
 
 /** Always-visible belt selector, the way travel and ticketing sites in India do it. */
 function LocationControl() {
@@ -128,6 +129,9 @@ export default function Navbar() {
           </nav>
 
           <div className="navbar-actions">
+            {/* With the account controls, so it is right-aligned on desktop and
+                appears with them in the opened menu on mobile. Owners only. */}
+            <NotificationBell enabled={isLoggedIn && hasRole(ROLES.OWNER)} />
             {isLoggedIn ? (
               <>
                 <Link to="/account/profile" className="navbar-user">

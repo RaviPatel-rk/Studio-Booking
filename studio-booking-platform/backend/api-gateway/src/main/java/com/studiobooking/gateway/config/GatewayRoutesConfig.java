@@ -26,6 +26,8 @@ public class GatewayRoutesConfig {
                 .route("booking-service", r -> r
                         .path("/api/v1/bookings/**", "/api/v1/owner/bookings/**", "/api/v1/users/me/bookings",
                                 "/api/v1/admin/bookings/**",
+                                // Owner alerts when a studio is booked or cancelled; built from booking events.
+                                "/api/v1/owner/notifications/**",
                                 // Planned: owner dashboard metrics and calendar are built from bookings.
                                 "/api/v1/owner/dashboard", "/api/v1/owner/calendar")
                         .uri("lb://booking-service"))
