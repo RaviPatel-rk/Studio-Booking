@@ -40,7 +40,18 @@ export default function OwnerBookingsPage() {
     [page, status, refreshKey],
   );
 
-  // Bring the focused booking into view once the list it is in has loaded.
+  // Walk to the page the focused booking is on. The list is sorted by start
+  // time, not by how recently it was booked, so an alert can point at a row on
+  // any page. When the current page does not hold it and there is another page,
+  // advance; this stops at the last page if the booking is not found (for
+  // example it was since removed), so it cannot loop.
+  useEffect(() => {
+    if (!focusId || !data) return;
+    const here = data.content.some((b) => b.id === focusId);
+    if (!here && page < (data.totalPages ?? 1) - 1) setPage((current) => current + 1);
+  }, [data, focusId, page]);
+
+  // Bring the focused booking into view once it is on the loaded page.
   const focusRef = useRef(null);
   useEffect(() => {
     if (focusRef.current) focusRef.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
