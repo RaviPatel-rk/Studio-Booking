@@ -1,6 +1,25 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { DISTRICTS, nearestDistrict } from '@/shared/constants';
 import { useLocationPreference } from '@/shared/hooks/useLocationPreference';
+
+/**
+ * Pages where asking "which belt?" makes no sense: enquiry forms source a place
+ * to order, auth pages are mid-task, and the dashboards are for work, not browsing.
+ * Staying mounted, the prompt still appears the moment the visitor lands on a page
+ * that is about browsing (home, search, a studio), as long as they have not answered.
+ */
+const SUPPRESS_PREFIXES = [
+  '/live-location',
+  '/add-ons',
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/owner',
+  '/admin',
+  '/account',
+];
 
 /**
  * Asked once, on a visitor's first arrival: which belt are you shooting in?
@@ -11,8 +30,10 @@ export default function LocationPrompt() {
   const { choose, asked, markAsked } = useLocationPreference();
   const [open, setOpen] = useState(!asked);
   const [locating, setLocating] = useState(false);
+  const { pathname } = useLocation();
 
-  if (!open) return null;
+  const suppressed = SUPPRESS_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  if (!open || suppressed) return null;
 
   /*
    * Choosing a belt sets it and closes. It used to navigate to /studios, so a

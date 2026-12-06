@@ -111,3 +111,58 @@ export const SPACE_TYPES = [
 
 /** Booking lengths offered in the hero search, in hours. */
 export const DURATION_PRESETS = [4, 8, 10, 12];
+
+/* --------------------------------------------------------------------------
+   Add-ons and enquiries (vanity vans, vehicles, live locations). These are a
+   custom requirement, not a listing: a visitor sends an enquiry and our team
+   follows up. Keep the enum names in sync with the Java enums.
+   -------------------------------------------------------------------------- */
+
+export const ENQUIRY_TYPE = {
+  LIVE_LOCATION: 'LIVE_LOCATION',
+  ADD_ON: 'ADD_ON',
+};
+
+export const ENQUIRY_STATUS = {
+  NEW: 'NEW',
+  IN_REVIEW: 'IN_REVIEW',
+  CONTACTED: 'CONTACTED',
+  CLOSED: 'CLOSED',
+};
+
+/** Add-on categories, in the order the catalogue groups them. `value` matches the Java enum. */
+export const ADD_ON_CATEGORIES = [
+  { value: 'VANITY_VAN', label: 'Vanity vans' },
+  { value: 'VEHICLE', label: 'Vehicles' },
+  { value: 'EQUIPMENT', label: 'Equipment' },
+  { value: 'CREW', label: 'Crew' },
+  { value: 'CATERING', label: 'Catering' },
+  { value: 'OTHER', label: 'Other' },
+];
+
+/** How an add-on price reads next to the amount: "₹8,000 /day". */
+export const PRICE_UNIT_LABELS = {
+  PER_DAY: '/day',
+  PER_HOUR: '/hour',
+  PER_SHOOT: '/shoot',
+  PER_PERSON: '/person',
+};
+
+/**
+ * Suggested kinds of live location. Free text in the end (the form lets you type your own), but these cover the
+ * common asks so most people just pick one. No one lists these: every live location is sourced on request.
+ */
+export const LIVE_LOCATION_TYPES = [
+  'Hospital / clinic',
+  'School / college',
+  'Bungalow / villa',
+  'Office / corporate',
+  'Cafe / restaurant',
+  'Hotel / resort',
+  'Warehouse / factory',
+  'Farmhouse',
+  'Place of worship',
+  'Government / institutional',
+  'Street / outdoor',
+  'Other',
+];
