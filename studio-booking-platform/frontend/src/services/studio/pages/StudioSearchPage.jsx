@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Alert from '@/shared/components/Alert';
 import Button from '@/shared/components/Button';
@@ -12,6 +12,7 @@ import { DISTRICTS, PAGE_SIZE, SHOOT_TYPES, SPACE_TYPES } from '@/shared/constan
 import { useClickOutside } from '@/shared/hooks/useClickOutside';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { useFetch } from '@/shared/hooks/useFetch';
+import { useLocationPreference } from '@/shared/hooks/useLocationPreference';
 import { useSeo } from '@/shared/hooks/useSeo';
 import { publicStudioApi } from '../api/publicStudioApi';
 import StudioCard from '../components/StudioCard';
@@ -36,11 +37,13 @@ export default function StudioSearchPage() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [whereOpen, setWhereOpen] = useState(false);
   const catalog = useCatalog();
+  const { belt, choose } = useLocationPreference();
 
   const closeWhere = useCallback(() => setWhereOpen(false), []);
   const whereRef = useClickOutside(whereOpen, closeWhere);
 
-  const cities = useMemo(() => (params.get('cities') || '').split(',').filter(Boolean), [params]);
+  const citiesParam = params.get('cities');
+  const cities = useMemo(() => (citiesParam || '').split(',').filter(Boolean), [citiesParam]);
   const shoot = params.get('shoot') || '';
   const space = params.get('space') || '';
   const page = Number(params.get('page') || 0);
@@ -71,6 +74,42 @@ export default function StudioSearchPage() {
       }),
     [typedText, category, cities.join(','), filters.sort, amenityIds, page],
   );
+
+  /*
+   * Keeping this page and the navbar's location control in step.
+   *
+   * Every filter here lives in the URL so a result list can be shared, and the
+   * belt lives in localStorage so the site opens on your area. Those are two
+   * stores of the same fact, and nothing reconciled them: arriving by the
+   * "Find a space" link, which is a plain /studios with no query, left the
+   * navbar reading "Lonavala" over a list of every space in the catalogue.
+   *
+   * On arrival, a URL with nothing to say about location adopts the belt. From
+   * then on the URL leads and the belt follows it, so changing the location
+   * here, or clearing it, or opening somebody else's shared link, all end with
+   * the two agreeing. The one lossy step is a multi-belt selection: the navbar
+   * can only show one, so it shows none rather than picking a favourite.
+   */
+  const seeded = useRef(false);
+  const citiesKey = cities.join(',');
+
+  useEffect(() => {
+    const single = cities.length === 1 ? cities[0] : '';
+    if (single === belt) return;
+
+    if (!seeded.current && citiesParam === null && belt) {
+      seeded.current = true;
+      const next = new URLSearchParams(params);
+      next.set('cities', belt);
+      setParams(next, { replace: true });
+      return;
+    }
+    seeded.current = true;
+    choose(single);
+    // `params` and `setParams` are deliberately out: this runs on a change of
+    // location, not on a change of any other filter in the query string.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [citiesKey, belt]);
 
   /** Writes one filter into the URL and resets paging. */
   function update(key, value) {
