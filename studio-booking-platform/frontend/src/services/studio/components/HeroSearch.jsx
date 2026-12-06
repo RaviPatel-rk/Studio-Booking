@@ -1,9 +1,10 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DatePicker, { formatDateLabel } from '@/shared/components/DatePicker';
 import LocationPicker from '@/shared/components/LocationPicker';
 import { DISTRICTS, DURATION_PRESETS, SHOOT_TYPES } from '@/shared/constants';
 import { useClickOutside } from '@/shared/hooks/useClickOutside';
+import { useLocationPreference } from '@/shared/hooks/useLocationPreference';
 
 function districtSummary(values) {
   if (values.length === 0) return '';
@@ -67,11 +68,23 @@ function Segment({ id, label, shortLabel, value, placeholder, shortPlaceholder, 
  */
 export default function HeroSearch() {
   const navigate = useNavigate();
+  // Opens on the belt the visitor has chosen, so the bar agrees with the
+  // navbar and with the listings the page is already filtered to. Without this
+  // the Where field read "Select location" next to a page that plainly was
+  // filtered, and searching from it silently widened the search back out.
+  const { belt } = useLocationPreference();
   const [shoot, setShoot] = useState('');
-  const [cities, setCities] = useState([]);
+  const [cities, setCities] = useState(() => (belt ? [belt] : []));
   const [date, setDate] = useState('');
   const [hours, setHours] = useState('');
   const [open, setOpen] = useState(null);
+
+  // Changing the belt in the navbar re-seeds the field. It does overwrite a
+  // multi-belt selection made here, which is the right way round: the navbar
+  // control is the site-wide location and this bar is one search.
+  useEffect(() => {
+    setCities(belt ? [belt] : []);
+  }, [belt]);
 
   const close = useCallback(() => setOpen(null), []);
   const barRef = useClickOutside(open !== null, close);

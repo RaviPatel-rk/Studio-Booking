@@ -61,7 +61,7 @@ export default function LocationPicker({ selected, onToggle, onClear, onDone }) 
         <span className="locate-title">Shoot belts</span>
         {selected.length > 0 && (
           <button type="button" className="locate-clear" onClick={onClear}>
-            Clear {selected.length}
+            Clear
           </button>
         )}
       </div>

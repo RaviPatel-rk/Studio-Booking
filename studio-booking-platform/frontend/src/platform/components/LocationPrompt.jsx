@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { DISTRICTS, nearestDistrict } from '@/shared/constants';
 import { useLocationPreference } from '@/shared/hooks/useLocationPreference';
 
@@ -12,15 +11,19 @@ export default function LocationPrompt() {
   const { choose, asked, markAsked } = useLocationPreference();
   const [open, setOpen] = useState(!asked);
   const [locating, setLocating] = useState(false);
-  const navigate = useNavigate();
 
   if (!open) return null;
 
-  function finish(value, go) {
+  /*
+   * Choosing a belt sets it and closes. It used to navigate to /studios, so a
+   * first-time visitor who picked Lonavala never saw the home page at all:
+   * the prompt opens on top of it, and answering it took them somewhere else.
+   * The pages read the preference themselves, so there is nowhere to go.
+   */
+  function finish(value) {
     choose(value);
     markAsked();
     setOpen(false);
-    if (go && value) navigate(`/studios?cities=${encodeURIComponent(value)}`);
   }
 
   function detect() {
@@ -30,7 +33,7 @@ export default function LocationPrompt() {
       (position) => {
         const nearest = nearestDistrict(position.coords.latitude, position.coords.longitude);
         setLocating(false);
-        finish(nearest?.value || '', false);
+        finish(nearest?.value || '');
       },
       () => setLocating(false),
       { timeout: 8000 },
@@ -40,7 +43,7 @@ export default function LocationPrompt() {
   return (
     <div className="lp-backdrop" role="dialog" aria-modal="true" aria-labelledby="lp-title">
       <div className="lp-card">
-        <button type="button" className="lp-close" aria-label="Close" onClick={() => finish('', false)}>
+        <button type="button" className="lp-close" aria-label="Close" onClick={() => finish('')}>
           ✕
         </button>
 
@@ -57,14 +60,14 @@ export default function LocationPrompt() {
         <div className="lp-label">Popular belts</div>
         <div className="lp-grid">
           {DISTRICTS.map((district) => (
-            <button key={district.value} type="button" className="lp-tile" onClick={() => finish(district.value, true)}>
+            <button key={district.value} type="button" className="lp-tile" onClick={() => finish(district.value)}>
               <img src={district.image} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
               <span className="lp-tile-name">{district.label}</span>
             </button>
           ))}
         </div>
 
-        <button type="button" className="lp-skip" onClick={() => finish('', false)}>
+        <button type="button" className="lp-skip" onClick={() => finish('')}>
           Show me everything
         </button>
       </div>

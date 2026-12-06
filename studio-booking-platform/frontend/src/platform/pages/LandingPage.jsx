@@ -6,13 +6,34 @@ import { publicStudioApi } from '@/services/studio/api/publicStudioApi';
 import DataState from '@/shared/components/DataState';
 import LinkButton from '@/shared/components/LinkButton';
 import { DISTRICTS, SHOOT_TYPES } from '@/shared/constants';
+import Button from '@/shared/components/Button';
 import { formatPrice } from '@/shared/utils/format';
+import { useCountUp } from '@/shared/hooks/useCountUp';
 import { useFetch } from '@/shared/hooks/useFetch';
+import { useLocationPreference } from '@/shared/hooks/useLocationPreference';
 import { useSeo } from '@/shared/hooks/useSeo';
 
 /** Hides a tile image that has no file behind it, leaving the gradient. */
 function hideBrokenImage(event) {
   event.currentTarget.style.display = 'none';
+}
+
+/**
+ * A figure in the stat band, counting up once the number is known.
+ *
+ * The count is hidden from assistive technology and the settled figure is
+ * exposed beside it: a screen reader announcing every frame of a count would
+ * be unusable, and the number is the point, not the motion.
+ */
+function StatCount({ value, loading }) {
+  const counted = useCountUp(loading ? null : value);
+  if (counted === null) return <span className="hero-stat-value">...</span>;
+  return (
+    <span className="hero-stat-value">
+      <span aria-hidden="true">{counted}</span>
+      <span className="sr-only">{value}</span>
+    </span>
+  );
 }
 
 /** The three steps between opening a listing and holding a booking. */
@@ -39,8 +60,18 @@ export default function LandingPage() {
   // One call covers both the stat strip and the listing rail.
   const { data, loading, error } = useFetch(() => publicStudioApi.search({ sort: 'newest', page: 0, size: 50 }), []);
   const all = data?.content ?? [];
-  const studios = all.slice(0, 4);
   const belts = new Set(all.map((s) => s.city).filter(Boolean)).size;
+
+  // The locality the visitor chose, in the navbar or in the first-visit
+  // prompt. The page used to read this nowhere, which is why picking a belt
+  // and coming back here showed every space again as though nothing had been
+  // chosen. Filtering happens on the rows already fetched rather than by
+  // asking the server again: this one call is the whole catalogue up to 50
+  // rows, so a second round trip would buy nothing.
+  const { belt, choose } = useLocationPreference();
+  const beltLabel = DISTRICTS.find((district) => district.value === belt)?.label ?? '';
+  const inBelt = belt ? all.filter((studio) => studio.city === belt) : all;
+  const studios = inBelt.slice(0, 4);
 
   // The cheapest hour anyone can actually book right now, read off the listings
   // rather than written into the page, so it cannot drift away from the truth
@@ -117,12 +148,12 @@ export default function LandingPage() {
               then corrected, is worse than a dash. */}
           <div className="hero-cut-inner page-inset">
             <div className="hero-stat">
-              <span className="hero-stat-value">{loading ? '...' : all.length}</span>
+              <StatCount value={all.length} loading={loading} />
               <span className="hero-stat-label">{all.length === 1 ? 'space live' : 'spaces live'}</span>
             </div>
             <div className="hero-stats-rule" />
             <div className="hero-stat">
-              <span className="hero-stat-value">{loading ? '...' : belts || DISTRICTS.length}</span>
+              <StatCount value={belts || DISTRICTS.length} loading={loading} />
               {/* "localities", not "shoot belts": the belt wording is trade
                   shorthand that reads as jargon outside production. */}
               <span className="hero-stat-label">localities covered</span>
@@ -136,7 +167,7 @@ export default function LandingPage() {
             </div>
             <div className="hero-stats-rule" />
             <div className="hero-stat">
-              <span className="hero-stat-value">{loading || shootTypes === 0 ? '...' : shootTypes}</span>
+              <StatCount value={shootTypes} loading={loading || shootTypes === 0} />
               <span className="hero-stat-label">{shootTypes === 1 ? 'shoot type covered' : 'shoot types covered'}</span>
             </div>
           </div>
@@ -179,7 +210,11 @@ export default function LandingPage() {
             <Link
               key={district.value}
               to={`/studios?cities=${encodeURIComponent(district.value)}`}
-              className="tile"
+              // These cards are a browse affordance, arrow and all, so they do
+              // open the results. They also set the belt on the way, so the
+              // locality you last looked at is the one the site stays on.
+              onClick={() => choose(district.value)}
+              className={district.value === belt ? 'tile is-active' : 'tile'}
               style={{ backgroundImage: `linear-gradient(${146 + index * 9}deg, var(--brand-800) 0%, var(--brand-950) 100%)` }}
             >
               <img src={district.image} alt={`${district.label} shoot locations`} loading="lazy" onError={hideBrokenImage} />
@@ -214,16 +249,32 @@ export default function LandingPage() {
       <section className="section">
         <div className="section-head">
           <div>
-            <h2>Featured studios</h2>
-            <p>Handpicked spaces for your next shoot.</p>
+            <h2>{beltLabel ? `Featured studios in ${beltLabel}` : 'Featured studios'}</h2>
+            <p>
+              {beltLabel
+                ? `Spaces in ${beltLabel}, ready for your next shoot.`
+                : 'Handpicked spaces for your next shoot.'}
+            </p>
           </div>
-          <Link to="/studios" className="section-link">
+          <Link to={belt ? `/studios?cities=${encodeURIComponent(belt)}` : '/studios'} className="section-link">
             View all studios →
           </Link>
         </div>
 
         <DataState loading={loading} error={error}>
-          {studios.length === 0 ? (
+          {/* Two different empty states. Nothing listed anywhere is a young
+              marketplace; nothing listed in the chosen belt is a filter the
+              visitor can undo, and telling them so is the whole point of
+              filtering here rather than sending them to the search page. */}
+          {studios.length === 0 && belt ? (
+            <div className="empty-state">
+              <h3>No spaces in {beltLabel} yet</h3>
+              <p>Nothing is listed in this locality so far. Clear the location to see every space.</p>
+              <Button variant="outline" onClick={() => choose('')}>
+                Show all locations
+              </Button>
+            </div>
+          ) : studios.length === 0 ? (
             <div className="empty-state">
               <h3>No spaces listed yet</h3>
               <p>Once owners publish and an admin approves them, they appear here.</p>

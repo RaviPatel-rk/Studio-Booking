@@ -15,16 +15,32 @@ function LocationControl() {
   const close = useCallback(() => setOpen(false), []);
   const ref = useClickOutside(open, close);
   const navigate = useNavigate();
+  const location = useLocation();
 
   const label = DISTRICTS.find((d) => d.value === belt)?.label || 'All locations';
 
+  /*
+   * Picking a belt sets the site-wide default and leaves you where you are.
+   * It used to push you to /studios, which meant choosing a locality from the
+   * home page threw you off it, and the thing you were reading was gone.
+   *
+   * The one exception is the search page itself, which filters off its own
+   * query string rather than off this preference, so it needs the new belt
+   * written into the URL or it would carry on showing the old one.
+   */
   function pick(value) {
     // One belt at a time here: this is the site-wide default, not a filter set.
+    // Passing the belt that is already set is therefore how Clear works too.
     const next = value === belt ? '' : value;
     choose(next);
     markAsked();
     close();
-    navigate(next ? `/studios?cities=${encodeURIComponent(next)}` : '/studios');
+    if (!location.pathname.startsWith('/studios')) return;
+    const params = new URLSearchParams(location.search);
+    if (next) params.set('cities', next);
+    else params.delete('cities');
+    const query = params.toString();
+    navigate(query ? `/studios?${query}` : '/studios', { replace: true });
   }
 
   return (
@@ -43,11 +59,7 @@ function LocationControl() {
           <LocationPicker
             selected={belt ? [belt] : []}
             onToggle={pick}
-            onClear={() => {
-              choose('');
-              markAsked();
-              close();
-            }}
+            onClear={() => pick(belt)}
             onDone={close}
           />
         </div>

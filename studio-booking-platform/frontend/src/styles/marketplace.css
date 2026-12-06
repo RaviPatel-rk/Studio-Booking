@@ -993,6 +993,10 @@
   transition: background 0.2s var(--ease);
 }
 .tile:hover { text-decoration: none; }
+/* The belt the site is currently set to. A ring rather than a colour change,
+   because the tile is a photograph and anything tinted over it reads as a
+   hover state that will not go away. */
+.tile.is-active { box-shadow: 0 0 0 3px var(--gold-500); }
 .tile:hover::after { background: linear-gradient(180deg, rgba(4, 37, 26, 0.3) 20%, rgba(4, 37, 26, 0.92) 100%); }
 .tile-body { position: absolute; left: var(--space-3); right: var(--space-3); bottom: var(--space-3); }
 .tile-name {

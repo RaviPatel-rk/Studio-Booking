@@ -108,6 +108,21 @@
   box-sizing: border-box;
 }
 
+/* Read out but not drawn. `clip-path` over the old 1px-box-and-clip trick,
+   and `white-space: nowrap` so a sentence is not reflowed into a tall column
+   that some browsers still find a way to scroll to. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+  clip-path: inset(50%);
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }
