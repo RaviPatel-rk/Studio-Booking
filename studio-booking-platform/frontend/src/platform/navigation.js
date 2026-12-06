@@ -17,6 +17,8 @@ export const ADMIN_MENU = [
   { to: '/admin/users', label: 'Users' },
   { to: '/admin/studios', label: 'Studios' },
   { to: '/admin/studios/pending', label: 'Pending approval' },
+  { to: '/admin/add-ons', label: 'Add-ons' },
+  { to: '/admin/enquiries', label: 'Enquiries' },
   { to: '/admin/bookings', label: 'Bookings' },
   { to: '/admin/payments', label: 'Payments' },
   { to: '/admin/refunds', label: 'Refunds' },

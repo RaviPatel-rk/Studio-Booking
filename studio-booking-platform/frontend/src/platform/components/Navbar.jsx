@@ -108,6 +108,12 @@ export default function Navbar() {
             <NavLink to="/studios" className={studiosLinkClass}>
               Find a space
             </NavLink>
+            <NavLink to="/live-location" className={linkClass}>
+              Live location
+            </NavLink>
+            <NavLink to="/add-ons" className={linkClass}>
+              Add-ons
+            </NavLink>
             <NavLink to="/list-your-studio" className={linkClass}>
               List your space
             </NavLink>

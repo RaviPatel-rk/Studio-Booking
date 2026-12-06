@@ -4,6 +4,7 @@ import { useFetch } from '@/shared/hooks/useFetch';
 import { useSeo } from '@/shared/hooks/useSeo';
 import { DAY_NAMES, formatLocation, formatPrice, formatTime } from '@/shared/utils/format';
 import { publicStudioApi } from '../api/publicStudioApi';
+import AddOnsCatalog from '../components/AddOnsCatalog';
 import AvailabilityPicker from '../components/AvailabilityPicker';
 import ImageGallery from '../components/ImageGallery';
 import StudioRating, { TopRatedBadge } from '../components/StudioRating';
@@ -147,6 +148,10 @@ export default function StudioDetailPage() {
                   </p>
                 </section>
               )}
+
+              <section className="card">
+                <AddOnsCatalog studioId={studio.id} title="Add extras to your shoot" />
+              </section>
 
               <section className="card">
                 <h2 className="card-title">Cancellation</h2>

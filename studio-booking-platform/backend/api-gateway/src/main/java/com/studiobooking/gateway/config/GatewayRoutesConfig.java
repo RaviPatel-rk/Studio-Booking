@@ -19,6 +19,9 @@ public class GatewayRoutesConfig {
                                 "/api/v1/categories/**", "/api/v1/amenities/**",
                                 "/api/v1/admin/studios/**", "/api/v1/admin/categories/**",
                                 "/api/v1/admin/amenities/**",
+                                // Add-on catalogue, and the live-location / add-on enquiries it feeds.
+                                "/api/v1/add-ons/**", "/api/v1/enquiries/**",
+                                "/api/v1/admin/add-ons/**", "/api/v1/admin/enquiries/**",
                                 // Pricing, availability rules and booking settings live under /owner/studios/{id}/.
                                 // Only removing a blocked period has its own path (PDF 8.3).
                                 "/api/v1/owner/blocked-slots/**")

@@ -42,7 +42,10 @@ public class SecurityConfig {
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers("/actuator/health/**", "/api/v1/auth/**").permitAll()
                         .pathMatchers("/actuator/**").hasRole("ADMIN")
-                        .pathMatchers(HttpMethod.GET, "/api/v1/studios/**", "/api/v1/categories/**", "/api/v1/amenities/**").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/v1/studios/**", "/api/v1/categories/**", "/api/v1/amenities/**", "/api/v1/add-ons/**").permitAll()
+                        // Guests can send an enquiry (live location or add-ons) without an account. The gateway still
+                        // strips any client-sent X-User-Id, so an enquiry is only ever attributed from a real token.
+                        .pathMatchers(HttpMethod.POST, "/api/v1/enquiries").permitAll()
                         // Razorpay calls this without a JWT, so payment-service must verify the webhook signature.
                         .pathMatchers(HttpMethod.POST, "/api/v1/payments/webhooks/razorpay").permitAll()
                         .pathMatchers("/api/v1/owner/**").hasRole("OWNER")
