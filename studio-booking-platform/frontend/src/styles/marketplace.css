@@ -1207,7 +1207,45 @@
 }
 
 .studio-card-body { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); flex: 1; }
+/* Title takes the room it needs; the rating keeps its width and never wraps,
+   so a long name pushes the stars nowhere and a row of cards lines up. */
+.studio-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.studio-card-head .rating { flex: none; margin-top: 1px; }
 .studio-card-title { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.35; color: var(--ink-900); }
+
+/* Ratings -------------------------------------------------------------------- */
+.rating { display: inline-flex; align-items: center; gap: 4px; font-size: 0.82rem; color: var(--ink-700); white-space: nowrap; }
+.rating-star { width: 14px; height: 14px; flex: none; }
+.rating-star-bg { fill: var(--ink-200); }
+.rating-star-fill { fill: var(--gold-500); }
+.rating-value { font-weight: 750; color: var(--ink-900); }
+.rating-count { color: var(--ink-400); }
+.rating-new { font-weight: 650; color: var(--brand-700); }
+/* The detail page shows all five stars and a little larger. */
+.rating-full { gap: 8px; font-size: 0.95rem; margin: var(--space-2) 0 var(--space-3); }
+.rating-full .rating-stars { display: inline-flex; gap: 2px; }
+.rating-full .rating-star { width: 20px; height: 20px; }
+.rating-full .rating-value { font-size: 1.1rem; }
+
+/* The "Top rated" ribbon on a card image and beside the detail heading. */
+.top-rated {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px 4px 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--brand-950);
+  background: var(--gold-500);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-xs);
+}
+.top-rated svg { width: 13px; height: 13px; fill: var(--brand-950); stroke: none; }
+.studio-card-media .top-rated { position: absolute; top: var(--space-3); left: var(--space-3); z-index: 1; }
+
+.reviews-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.reviews-note { margin: 0; font-size: 0.88rem; color: var(--ink-400); }
 .studio-card-where { margin: 0; font-size: 0.85rem; color: var(--ink-400); }
 .studio-card-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .studio-card-foot {

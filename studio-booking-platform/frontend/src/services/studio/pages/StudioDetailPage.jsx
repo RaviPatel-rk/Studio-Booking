@@ -6,6 +6,7 @@ import { DAY_NAMES, formatLocation, formatPrice, formatTime } from '@/shared/uti
 import { publicStudioApi } from '../api/publicStudioApi';
 import AvailabilityPicker from '../components/AvailabilityPicker';
 import ImageGallery from '../components/ImageGallery';
+import StudioRating, { TopRatedBadge } from '../components/StudioRating';
 
 /**
  * Route: /studios/:idOrSlug - public studio details.
@@ -154,10 +155,16 @@ export default function StudioDetailPage() {
                 </p>
               </section>
 
-              <div className="coming-soon mt-5">
-                <h3>Reviews</h3>
-                <p>Ratings from past shoots will show here once the reviews service is built.</p>
-              </div>
+              <section className="card mt-5">
+                <div className="reviews-head">
+                  <h2 className="card-title" style={{ marginBottom: 0 }}>Reviews</h2>
+                  <TopRatedBadge studio={studio} />
+                </div>
+                <StudioRating studio={studio} variant="full" />
+                <p className="reviews-note">
+                  Individual written reviews from past shoots will appear here once the reviews service is built.
+                </p>
+              </section>
             </div>
 
             <aside className="booking-rail">

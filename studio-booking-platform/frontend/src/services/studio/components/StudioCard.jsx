@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { formatLocation, formatPrice } from '@/shared/utils/format';
+import StudioRating, { TopRatedBadge } from './StudioRating';
 
 /** One studio in the public search results. `studio` is a StudioSummary from the backend. */
 export default function StudioCard({ studio }) {
@@ -14,10 +15,16 @@ export default function StudioCard({ studio }) {
         ) : (
           <div className="studio-card-image-empty">Photos coming soon</div>
         )}
+        <TopRatedBadge studio={studio} />
       </div>
 
       <div className="studio-card-body">
-        <h3 className="studio-card-title">{studio.name}</h3>
+        {/* Title and rating share a row: the rating is what a repeat booker
+            scans for, so it sits beside the name rather than down in the facts. */}
+        <div className="studio-card-head">
+          <h3 className="studio-card-title">{studio.name}</h3>
+          <StudioRating studio={studio} />
+        </div>
 
         {/* Place and price on one line, the two things being compared when
             someone scans a row of these. */}
