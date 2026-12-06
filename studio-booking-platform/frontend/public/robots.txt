@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+
+# Nothing useful for a crawler behind a login.
+Disallow: /account/
+Disallow: /owner/
+Disallow: /admin/
+Disallow: /checkout/
+Disallow: /booking/
+
+# Replace the host with the real domain before launch.
+Sitemap: https://example.com/sitemap.xml

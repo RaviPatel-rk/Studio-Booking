@@ -5,6 +5,7 @@ import FormField from '@/shared/components/FormField';
 import { useFormValues } from '@/shared/hooks/useFormValues';
 import { useSubmit } from '@/shared/hooks/useSubmit';
 import { useAuth } from '../context/AuthContext';
+import SocialSignIn from '../components/SocialSignIn';
 import { homePathFor } from '../utils/homePath';
 
 export default function RegisterPage() {
@@ -30,20 +31,30 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="card auth-card">
-      <h2 className="card-title">Create your account</h2>
-      <Alert type="error" message={error} />
+    <div className="auth-wrap">
+      <div className="auth-card">
+        <div className="auth-head">
+          <h1>Create your account</h1>
+          <p>Book spaces, or list one of your own.</p>
+        </div>
+
+        <SocialSignIn action="Sign up" />
+
+        <div className="auth-divider">or</div>
+
+        <Alert type="error" message={error} />
 
       <form onSubmit={handleSubmit}>
         <FormField label="Full name" name="name" value={values.name} onChange={handleChange} error={fieldErrors.name} required />
         <FormField
-          label="Phone"
+          label="Mobile number"
           name="phone"
           type="tel"
           value={values.phone}
           onChange={handleChange}
           error={fieldErrors.phone}
-          hint="10-15 digits, with an optional leading +"
+          hint="We use this to reach you about a booking"
+          placeholder="98200 00000"
           required
         />
         <FormField
@@ -68,17 +79,22 @@ export default function RegisterPage() {
 
         <label className="checkbox-row">
           <input type="checkbox" name="registerAsOwner" checked={values.registerAsOwner} onChange={handleChange} />
-          I also want to list my own studio (studio owner)
+          I also want to list a space of my own
         </label>
 
-        <Button type="submit" block disabled={submitting}>
+        <Button type="submit" block size="lg" disabled={submitting}>
           {submitting ? 'Creating account...' : 'Create account'}
         </Button>
+
+        <p className="auth-terms">
+          By continuing you agree to the platform terms and the way we handle your details.
+        </p>
       </form>
 
-      <p className="auth-footer">
-        Already registered? <Link to="/login">Log in</Link>
-      </p>
+        <p className="auth-footer">
+          Already registered? <Link to="/login">Log in</Link>
+        </p>
+      </div>
     </div>
   );
 }

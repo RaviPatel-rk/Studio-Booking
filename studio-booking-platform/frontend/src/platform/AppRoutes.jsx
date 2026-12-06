@@ -5,13 +5,13 @@ import { accountRoutes, authAdminRoutes, authPublicRoutes } from '@/services/aut
 import { bookingAdminRoutes, bookingCustomerRoutes, bookingOwnerRoutes } from '@/services/booking/routes';
 import { paymentAdminRoutes, paymentOwnerRoutes } from '@/services/payment/routes';
 import { studioAdminRoutes, studioOwnerRoutes, studioPublicRoutes } from '@/services/studio/routes';
-import StudioSearchPage from '@/services/studio/pages/StudioSearchPage';
 import AdminCommissionPage from './pages/AdminCommissionPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminReportsPage from './pages/AdminReportsPage';
 import AdminSettingsPage from './pages/AdminSettingsPage';
 import ForbiddenPage from './pages/ForbiddenPage';
 import HomePage from './pages/HomePage';
+import LandingPage from './pages/LandingPage';
 import NotFoundPage from './pages/NotFoundPage';
 import OwnerDashboardPage from './pages/OwnerDashboardPage';
 import OwnerSettingsPage from './pages/OwnerSettingsPage';
@@ -32,7 +32,7 @@ export default function AppRoutes() {
     <Routes>
       <Route element={<PublicLayout />}>
         {/* Public */}
-        <Route path="/" element={<StudioSearchPage />} />
+        <Route path="/" element={<LandingPage />} />
         <Route path="/list-your-studio" element={<HomePage />} />
         {studioPublicRoutes}
         {authPublicRoutes}

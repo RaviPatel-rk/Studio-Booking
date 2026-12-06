@@ -34,12 +34,12 @@ Microservices backend for booking studios. Owners list studios, users book and p
 |---|---|---|
 | `discovery-server` | 8761 | Eureka service registry |
 | `config-server` | 8888 | Serves properties files from an external folder to all services |
-| `api-gateway` | 8080 | Single entry point: JWT check, role rules, routing |
+| `api-gateway` | **8090** | Single entry point: JWT check, role rules, routing. Moved off 8080, which `PEMHTTPD-x64` holds on this machine. Set in `config-repo/api-gateway.properties`. |
 | `auth-service` | 8081 | Register, login, OTP, refresh tokens, profile, admin user management; issues JWTs |
 | `studio-service` | 8082 | Studios, images, categories, amenities, public search, admin moderation |
 | `booking-service` | 8083 | Bookings: hold, payment hand-off, confirm, cancel, complete, owner dashboard and calendar |
 | `payment-service` | not built | Payments, Razorpay webhook, refunds |
-| `frontend` (React + Vite) | 5173 (dev) | Website, owner dashboard and admin panel. See section 4. |
+| `frontend` (React + Vite) | 5173 (dev) | Website, owner dashboard and admin panel. See section 4. | 
 
 ### Secrets and environment variables
 **The JWT key and the database password are now in the config files (development values).** They are no longer environment variables:
@@ -368,7 +368,9 @@ Each item names the backend piece it waits for. When that service is built, repl
 
 ## 4. Frontend (`frontend/`)
 
-React 18 + Vite, plain CSS and small hooks. Written to follow the PDF's pages (section 10), but only as far as the backend exists. Pages for services that are not built yet are skeletons (`ComingSoon`). **It has never been installed or run.**
+React 18 + Vite, plain CSS and small hooks. It follows the PDF's pages (section 10) as far as the backend exists; pages for services that are not built yet are skeletons (`ComingSoon`).
+
+It runs. The public pages (landing, search, studio detail) have been built out as a real marketplace front end and measured across 15 viewport widths. The dashboard and account pages are as described in the Pages table below.
 
 ### Run it
 From `frontend/`:
@@ -376,9 +378,35 @@ From `frontend/`:
 npm install
 npm run dev
 ```
-Open `http://localhost:5173`. The dev server forwards `/api` to the api-gateway at `http://localhost:8080`, so the browser sees one origin and needs no CORS. Start the backend first (see Startup order). To change the gateway address or the API base URL, copy `.env.example` to `.env.local`.
+Open `http://localhost:5173`.
 
-`.gitignore` could not be created by Bob (the file name is blocked in the editing tool). Create `frontend/.gitignore` by hand with: `node_modules`, `dist`, `.env.local`, `.env`.
+The dev server forwards `/api` to the api-gateway at **`http://localhost:8090`**, so the browser sees one origin and needs no CORS. **Start the backend first** (see Startup order in section 1). If nothing loads, check the gateway is up before anything else:
+```powershell
+curl.exe "http://localhost:8090/api/v1/studios?page=0&size=1"
+```
+A 200 with a `content` array means the backend is fine and the problem is in the browser.
+
+> The gateway is on **8090**, not 8080. Port 8080 on this machine is held by `PEMHTTPD-x64` (Apache, installed by something else). `server.port=8090` is set in `backend/config-server/config-repo/api-gateway.properties`, and the Vite proxy defaults to the same. To point somewhere else, copy `.env.example` to `.env.local` and set `VITE_GATEWAY_URL`.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Local dev server on 5173 |
+| `npm run dev:share` | Same, but listening on all interfaces and accepting tunnel hostnames (see below) |
+| `npm run build` | Production build into `dist/` |
+| `npm run preview` | Serve the built `dist/` to check the production bundle |
+
+### Put it on a public URL
+`scripts/share.ps1` tunnels the dev server so you can send someone a link. The frontend calls the API at the relative path `/api/v1` and Vite proxies it, so **one tunnel carries both the app and the API**. PostgreSQL, Eureka, the config server and the services themselves stay on localhost.
+
+```powershell
+cd studio-booking-platform\scripts
+.\share.ps1                   # cloudflare quick tunnel (default, no interstitial)
+.\share.ps1 -Provider ngrok   # ngrok; the free plan shows a click-through warning page first
+```
+
+`server.allowedHosts` in `vite.config.js` lists the tunnel domains and is **deliberately not gated behind share mode**, so an open tunnel keeps working if someone restarts the dev server with a plain `npm run dev`. Without that you get *"Blocked request. This host is not allowed."*
+
+While share mode is on, browse through the tunnel URL rather than `localhost:5173`: hot reload is pointed at port 443 for the tunnel, so opening localhost directly logs a harmless `wss://localhost` error and does not live-reload.
 
 ### Folder layout
 ```
@@ -386,57 +414,115 @@ src/
   main.jsx                 entry: imports the CSS files, wraps the app in BrowserRouter and AuthProvider
   styles/main.css          THE theme: colour variables, borders, buttons, forms, cards, tables, badges
   styles/layout.css        navbar, footer, dashboard sidebar
+  styles/marketplace.css   the public pages: hero, search bar, cards, tiles, stat band
   shared/                  used by every service
     api/                   apiClient (one axios client, token refresh), tokenStorage, apiError
-    components/            Button, LinkButton, FormField, Alert, DataState, PageHeader, Pagination, ...
-    hooks/                 useFetch, useSubmit, useFormValues, useDebouncedValue
+    components/            Button, LinkButton, FormField, Alert, DataState, DatePicker, LocationPicker, ...
+    hooks/                 useFetch, useSubmit, useFormValues, useDebouncedValue, useClickOutside,
+                           useLocationPreference, useCountUp, useSeo
     utils/                 format.js, params.js, classNames.js
-    constants.js           role and status names (keep in sync with the Java enums)
+    constants.js           roles, statuses, DISTRICTS, SHOOT_TYPES, DURATION_PRESETS
   services/                ONE FOLDER PER BACKEND SERVICE
-    auth/                  api/, components/, context/, pages/, routes.jsx, auth.css
-    studio/                api/, components/, hooks/, pages/, routes.jsx, studio.css
-    booking/               api/, pages/, routes.jsx. Customer pages built; owner and admin pages still skeletons
-    payment/               skeleton: api/, pages/, routes.jsx
+    auth/ studio/ booking/ payment/     api/, components/, pages/, routes.jsx
   platform/                what belongs to no single service
     AppRoutes.jsx          the route table (who may open what)
-    navigation.js          owner and admin sidebar menus
-    layouts/, components/, pages/   public and dashboard layouts, navbar, footer, home, 404, dashboards
+    layouts/, components/, pages/       public and dashboard layouts, navbar, footer, landing, 404
+public/img/                hero, shoot-type and locality photographs. See CREDITS.md
+docs/ui-design-brief.md    what the UI is trying to be, written as a brief for a designer
 ```
-CSS and JS are separate files. No inline styles. The look of the site is changed in `styles/main.css` only.
+CSS and JS are separate files. No inline styles beyond one-off positioning.
 
 ### How the pieces fit
-- **One API client** (`shared/api/apiClient.js`) calls everything through the gateway under `/api/v1`. It adds the access token, and on a 401 it refreshes the token once (concurrent requests share the same refresh) and retries. If the refresh fails the session ends and the login page shows.
+- **One API client** (`shared/api/apiClient.js`) calls everything through the gateway under `/api/v1`. It adds the access token, and on a 401 it refreshes once (concurrent requests share the same refresh) and retries. If the refresh fails the session ends and the login page shows.
 - **Tokens** are kept in `localStorage` (simple, but readable by any script on the page; consider httpOnly cookies before launch).
 - **Route guards** (`RequireAuth`) only decide what to show. The gateway enforces the real rules.
 - **Errors:** the backend answers `{timestamp, status, message, errors{field: msg}}`; the gateway answers 401 and 403 with no body. `apiError.js` handles both.
 - **Each service folder** has an `api/` file with plain functions per endpoint, `pages/`, `components/` and a `routes.jsx` that `platform/AppRoutes.jsx` plugs in.
 
-### Pages
-| Area | Page and route | State |
-|---|---|---|
-| Public | Home `/` (Studio search and listing) | working |
-| Public | List your studio `/list-your-studio` (Landing page) | working |
-| Public | Studio search `/studios` (name, city, category, capacity, price, amenities, sort, paging) | working |
-| Public | Studio details `/studios/:idOrSlug` (photos, price and bands, free-slot picker) | working; rating, reviews and "Book now" are placeholders |
-| Auth | Login, Register, Forgot password | working |
-| Account | Profile with email and phone OTP verification `/account/profile` | working |
-| Owner | Dashboard `/owner/dashboard` (real studio count) | partly working |
-| Owner | My studios `/owner/studios`, create, edit with photos | working |
-| Owner | Schedule and prices `/owner/studios/:id/schedule` (price and bands, booking settings, opening hours, blocked periods) | working |
-| Owner | Calendar, Bookings, Earnings, Payouts, Settings | skeleton |
-| Admin | Dashboard (real pending-studio and user counts), Users, Studios, Pending approval, Categories and amenities | working |
-| Admin | Bookings, Payments, Refunds, Commission, Reports, Settings | skeleton |
-| Customer | Checkout `/checkout/:bookingId` (hold summary, countdown, cancel; no Pay button until payment-service exists), My bookings, Booking details (cancel) | built, never run |
-| Customer | Booking success | built, never run |
+### The public pages
+The landing page (`platform/pages/LandingPage.jsx`) is: hero with photograph, headline and the four-part search bar; a cream band carrying four live figures; browse by shoot type; popular locations; featured studios; how it works; footer.
 
-### Add a page for a new backend service
-1. Put an API file in `services/<service>/api/` with the endpoint paths.
-2. Replace the matching `ComingSoon` page in `services/<service>/pages/` with a real one (use `useFetch` for reads, `useSubmit` for writes, `DataState` for loading and errors).
-3. Make sure the route is in `services/<service>/routes.jsx`, and a menu line exists in `platform/navigation.js` for dashboard pages.
-4. Update the "Frontend to do" list in section 3.
+Things worth knowing before you test them:
+
+- **The hero search** (`services/studio/components/HeroSearch.jsx`) is one bar with four fields. The open panel is rendered once for the whole bar and positioned against the field you clicked, clamped so it can never leave the screen. Below 920px it becomes a full-width bottom sheet.
+- **The hero's bottom padding is a calculation, not a guess.** It must clear the tallest open panel plus the cream band plus the wave above it. The tallest panel is the calendar on a six-week month (232px) or the belt picker (238px). If you make either taller, that padding has to grow with it or a dropdown will land on the figures.
+- **The wave** between the photograph and the page is an SVG path stretched to the width, not a border radius. A radius can only turn a corner, so one side always arrives straight.
+- **The green over the photograph** is keyed to `--page-inset-x` in pixels, not percentages. Percentages measure against the window while the text is anchored to the centred container, so the two drift apart as the window narrows and the headline loses contrast.
+- **Numbers count up** on arrival. They are held back until the figure is known rather than counting to zero and correcting, skipped under `prefers-reduced-motion` and on a hidden tab, and hidden from screen readers with the settled figure exposed beside them.
+- **Photographs are real and credited.** `public/img/CREDITS.md` lists them. Several are CC BY-SA and **the attribution has to appear on the site before launch**. There is no stock photography of people on a shoot: nothing commercially licensed and free of likeness problems could be sourced, so the hero is a studio with no one in it. Dropping a licensed photo at `public/img/hero-studio.jpg` replaces it with no code change.
+
+### The location preference (read this before testing it)
+One chosen locality, kept in `localStorage` under `sb.belt`, shared by every page through `shared/hooks/useLocationPreference.js`. It is a **single** value, which is what the navbar control can display.
+
+| Where | What it does |
+|---|---|
+| First-visit dialog | Asks once. Sets the belt and closes. It does **not** navigate. |
+| Navbar control | Sets the belt and stays on the page. The one exception is `/studios`, which filters off its own query string, so there it also rewrites the URL. |
+| Landing page | Filters the featured rail, names the belt in the heading, rings the matching locality card. |
+| Hero search "Where" | Opens on the belt so the bar agrees with the navbar. |
+| Search page `/studios` | On arrival, a URL with nothing to say about location adopts the belt. After that **the URL leads and the belt follows it**, so changing it there, clearing it, Clear all, and somebody else's shared link all end with the two agreeing. |
+
+Selecting two or more localities on the search page leaves the navbar reading "All locations". It holds one site-wide default and will not pick a favourite; the filter bar still says "2 locations" and the list is correct. This is deliberate.
+
+**To test it from scratch you must reset it.** The dialog shows once per browser. In DevTools console:
+```js
+localStorage.removeItem('sb.belt'); localStorage.removeItem('sb.belt.asked'); location.reload();
+```
+
+### Testing checklist
+Backend up, `npm run dev`, then work down this list. Expected results are written out so a failure is unambiguous.
+
+**Setup**
+1. `http://localhost:5173` loads with no red errors in the console.
+2. The hero shows a photograph, not a flat colour. A flat green hero means `public/img/hero-studio.jpg` did not load.
+3. The four figures in the cream band show real numbers, not `...`. Still `...` after a few seconds means the gateway is unreachable; check port 8090.
+
+**Location, the part most likely to break**
+4. Reset the preference with the snippet above. The first-visit dialog appears.
+5. Pick **Lonavala**. The dialog closes and **you stay on the home page**. The navbar reads "Lonavala".
+6. The featured section heading reads "Featured studios in Lonavala" and only Lonavala spaces are listed. The Lonavala locality card has a gold ring. The hero "Where" field reads "Lonavala".
+7. Click **Find a space** in the navbar. The URL becomes `/studios?cities=Lonavala`, the filter bar reads "Lonavala", and the count reads "1 space in Lonavala". *(This is the bug that was reported: the navbar said Lonavala while every space was listed.)*
+8. On that page open the location control and press **Clear**. The button says "Clear", not "Clear 1". The locality is removed, the navbar falls back to "All locations", and every space is listed. It must **stay** cleared, not snap back.
+9. Pick **Karjat** on the search page. The navbar follows to "Karjat".
+10. Add **Lonavala** as well. The filter bar says "2 locations", both are listed, the navbar says "All locations".
+11. Open `http://localhost:5173/studios?cities=Thane` directly. Both the filter bar and the navbar say "Thane". Go back to the home page: it still says Thane.
+12. Press **Clear all**. The navbar clears with it.
+
+**The search bar**
+13. Click each of the four fields. The panel opens under the field you clicked, with its caret pointing at that field, and never runs off either edge of the screen.
+14. In the date panel, page forward through every month to the end. No month may overlap the cream band below.
+15. Pick a category, a locality, a date and a duration, then press Search. All four arrive in the URL of `/studios`.
+
+**The docked search bar**
+16. Scroll down the home page. As the search bar meets the navbar it re-pins flush underneath it, shorter, with the short field names (Category, Location, Date, Duration).
+17. Open a panel from the docked bar. It opens below the navbar, on screen, with the page dimmed behind it.
+18. Narrow the window below 920px and scroll. It must **not** dock: the bar is a 2x2 grid there and would take most of a phone's screen.
+
+**Responsive**
+19. At 390, 600, 768, 1024, 1440 and 1920 wide: no horizontal scrollbar, no text clipped mid-word, nothing overlapping.
+20. Below 920px the search panels open as a bottom sheet with a grab handle, and the belt picker shows a "Show spaces" button (there is nothing to click outside on a phone).
+21. Below 700px the four figures sit as a 2x2 grid with their columns lined up.
+
+**Motion and accessibility**
+22. Turn on "Reduce motion" in the OS and reload. The figures appear at their final value with no count.
+23. Tab through the page. Focus is visible on every control.
+
+**Hover**
+24. Hover the green buttons. The text stays white. *(A generic `a:hover` rule used to win over `.btn-primary` and turned the label invisible.)*
+
+**Public tunnel**
+25. `.\share.ps1`, open the printed URL on a phone. The page loads, the listings load (which proves the API is going through the tunnel), and the console shows no failed requests.
 
 ### Known limits
-- Never installed, built or run. Expect a bad import path or a missing CSS class on the first start; send the console output back.
-- No tests yet.
+- **No automated tests in the repo.** The landing page was developed against a Playwright measurement suite (15 widths for alignment, containment, text coverage, dead space, scroll and console; pixel-sampled contrast; panel placement; every calendar month) but those scripts live outside the repo. Comments in `styles/marketplace.css` refer to them by path. Ask for them to be committed if you want them.
+- Payments: no Pay button until payment-service exists. The checkout page shows the hold and the countdown only.
+- Reviews, ratings, a shoot-type column, `spaceType`, reference-image search and map or distance sorting have no backend, so the UI for them is absent or inert.
 - The slot picker only highlights a slot. Booking needs booking-service.
-- Studio times shown to guests are on the studio's own clock (its timezone), not the visitor's.
+- Studio times shown to guests are on the studio's own clock, not the visitor's.
+- Client-rendered SPA: search engines see an empty page. It needs prerendering or SSR before launch. `robots.txt`, `sitemap.xml` and per-page titles and descriptions (`useSeo`) are in place for when it does.
+- Owner calendar, bookings, earnings, payouts and the admin bookings, payments, refunds, commission and reports pages are still skeletons.
+
+### Before this is shown to anyone outside the team
+- `admin` / `admin` holds the ADMIN role and is reachable on the public tunnel.
+- `.vscode/launch.json` is tracked in git with a password in it, and the repository is on GitHub.
+- The CC BY-SA photographs need their attribution on the page. See `public/img/CREDITS.md`.
