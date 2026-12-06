@@ -387,6 +387,18 @@ select.input { cursor: pointer; }
 .table tbody tr:hover td { background: var(--brand-50); }
 .table-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
+/* Bulk studio upload --------------------------------------------------------- */
+.bulk { margin-bottom: var(--space-5); }
+.bulk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.bulk-body { margin-top: var(--space-4); }
+.bulk-steps { margin: 0 0 var(--space-3); padding-left: 1.3rem; display: flex; flex-direction: column; gap: var(--space-3); }
+.bulk-steps li { line-height: 1.5; }
+.bulk-file { display: block; margin-top: var(--space-2); font: inherit; font-size: 0.9rem; }
+.bulk-note { margin: 0 0 var(--space-3); padding: var(--space-3); font-size: 0.85rem; color: var(--ink-500); background: var(--brand-50); border-radius: var(--radius-sm); }
+.bulk-result { margin-top: var(--space-3); }
+.bulk-summary { font-size: 0.95rem; }
+.bulk-summary strong { color: var(--ink-900); }
+
 /* Owner bookings table ------------------------------------------------------- */
 .booking-studio { display: block; font-weight: 650; color: var(--ink-900); }
 .booking-ref { font-size: 0.78rem; color: var(--ink-400); }

@@ -37,4 +37,19 @@ export const ownerStudioApi = {
 
   /** Removes an image from a studio. */
   removeImage: (id, imageId) => unwrap(apiClient.delete(`/owner/studios/${id}/images/${imageId}`)),
+
+  /** Downloads the blank bulk-upload spreadsheet as a Blob. */
+  bulkTemplate: () =>
+    apiClient.get('/owner/studios/import/template', { responseType: 'blob' }).then((response) => response.data),
+
+  /** Uploads a filled .xlsx. Returns the per-row report { totalRows, created, failed, rows }. */
+  bulkImport: (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return unwrap(
+      apiClient.post('/owner/studios/import', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      }),
+    );
+  },
 };

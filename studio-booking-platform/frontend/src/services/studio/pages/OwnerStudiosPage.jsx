@@ -13,6 +13,7 @@ import { APPROVAL_STATUS, STUDIO_STATUS } from '@/shared/constants';
 import { useFetch } from '@/shared/hooks/useFetch';
 import { formatLocation } from '@/shared/utils/format';
 import { ownerStudioApi } from '../api/ownerStudioApi';
+import BulkStudioUpload from '../components/BulkStudioUpload';
 
 /** Route: /owner/studios - the owner's own listings with publish, take down and delete actions. */
 export default function OwnerStudiosPage() {
@@ -43,6 +44,8 @@ export default function OwnerStudiosPage() {
         <LinkButton to="/owner/studios/create">Add a studio</LinkButton>
       </PageHeader>
       <Alert type="error" message={actionError} />
+
+      <BulkStudioUpload onImported={reload} />
 
       <DataState loading={loading} error={error}>
         {data?.content.length === 0 ? (
