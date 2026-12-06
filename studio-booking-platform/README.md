@@ -39,7 +39,7 @@ Microservices backend for booking studios. Owners list studios, users book and p
 | `studio-service` | 8082 | Studios, images, categories, amenities, public search, admin moderation |
 | `booking-service` | 8083 | Bookings: hold, payment hand-off, confirm, cancel, complete, owner dashboard and calendar |
 | `payment-service` | not built | Payments, Razorpay webhook, refunds |
-| `frontend` (React + Vite) | 5173 (dev) | Website, owner dashboard and admin panel. See section 4. |
+| `frontend` (React + Vite) | 5173 (dev) | Website, owner dashboard and admin panel. See section 4. | 
 
 ### Secrets and environment variables
 **The JWT key and the database password are now in the config files (development values).** They are no longer environment variables:
