@@ -83,12 +83,21 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
   --space-7: 3rem;
+
+  /* Height of the sticky navbar, including its bottom border. Anything else
+     that sticks has to offset by this, or it parks underneath the navbar and
+     its top is invisible. */
+  --navbar-h: 71px;
   --space-8: 4.5rem;
 
   --font-sans: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
   --font-family: var(--font-sans);
+  /* 1200px suits laptops, which is most of the traffic. Very wide monitors get
+     a wider shell further down so the card grid is not stranded in a narrow
+     column with large empty margins. */
   --container-width: 1200px;
+  --gutter: clamp(1.5rem, 3vw, 2.5rem);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -244,6 +253,24 @@ code {
 .btn-ghost { border-color: transparent; background: transparent; color: var(--ink-600); }
 .btn-ghost:hover:not(:disabled) { background: var(--brand-50); color: var(--brand-700); }
 
+/* Anchors rendered as buttons keep their variant's own colour on hover.
+   The generic `a:hover` rule near the top of this file is (0,1,1), which
+   outranks a single variant class like `.btn-primary` (0,1,0). Without these
+   an <a class="btn btn-primary"> turned its white label the same green as its
+   hovered background and the text disappeared. Same trap for card links, which
+   is why they are listed too. */
+a.btn:hover,
+a.tile:hover,
+a.shoot-card:hover,
+a.studio-card:hover { text-decoration: none; }
+
+a.btn:hover:not(:disabled) { color: var(--ink-800); }
+a.btn-primary:hover:not(:disabled),
+a.btn-danger:hover:not(:disabled) { color: #fff; }
+a.btn-outline:hover:not(:disabled),
+a.btn-secondary:hover:not(:disabled),
+a.btn-ghost:hover:not(:disabled) { color: var(--brand-700); }
+
 .btn-sm { padding: 0.38rem 0.8rem; font-size: 0.85rem; border-radius: var(--radius-sm); }
 .btn-lg { padding: 0.85rem 1.7rem; font-size: 1.02rem; }
 .btn-block { display: flex; width: 100%; }
@@ -346,8 +373,23 @@ select.input { cursor: pointer; }
 .table-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* 9. Helpers --------------------------------------------------------------- */
-.container { width: 100%; max-width: var(--container-width); margin: 0 auto; padding: 0 var(--space-5); }
+/* Fluid gutter: 24px on a phone, opening to 40px on a wide desktop so the
+   content does not sit hard against the viewport edge on large screens. */
+.container { width: 100%; max-width: var(--container-width); margin: 0 auto; padding: 0 var(--gutter); }
+
+/* Distance from the viewport edge to where container content starts. Lets a
+   full-bleed element line its own contents up with the page grid without
+   nesting another .container inside it. */
+:root { --page-inset-x: calc(max(0px, (100vw - var(--container-width)) / 2) + var(--gutter)); }
+.page-inset { padding-left: var(--page-inset-x); }
 .container-narrow { max-width: 760px; }
+
+/* Wide monitors: a 1200px shell on a 1920px screen left ~350px dead either
+   side and made the category cards smaller than they needed to be. The text
+   blocks keep their own narrower measures, so lines do not get longer. */
+@media (min-width: 1600px) {
+  :root { --container-width: 1340px; }
+}
 .text-muted { color: var(--ink-400); }
 .text-center { text-align: center; }
 .mt-2 { margin-top: var(--space-2); }

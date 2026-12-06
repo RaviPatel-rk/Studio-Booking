@@ -1,9 +1,60 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Button from '@/shared/components/Button';
 import LinkButton from '@/shared/components/LinkButton';
-import { ROLES } from '@/shared/constants';
+import LocationPicker from '@/shared/components/LocationPicker';
+import { DISTRICTS, ROLES } from '@/shared/constants';
+import { useClickOutside } from '@/shared/hooks/useClickOutside';
+import { useLocationPreference } from '@/shared/hooks/useLocationPreference';
 import { useAuth } from '@/services/auth/context/AuthContext';
+
+/** Always-visible belt selector, the way travel and ticketing sites in India do it. */
+function LocationControl() {
+  const { belt, choose, markAsked } = useLocationPreference();
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const ref = useClickOutside(open, close);
+  const navigate = useNavigate();
+
+  const label = DISTRICTS.find((d) => d.value === belt)?.label || 'All locations';
+
+  function pick(value) {
+    // One belt at a time here: this is the site-wide default, not a filter set.
+    const next = value === belt ? '' : value;
+    choose(next);
+    markAsked();
+    close();
+    navigate(next ? `/studios?cities=${encodeURIComponent(next)}` : '/studios');
+  }
+
+  return (
+    <div className="navbar-loc" ref={ref}>
+      <button type="button" className="navbar-loc-btn" onClick={() => setOpen((o) => !o)}>
+        <span className="navbar-loc-pin" aria-hidden="true">
+          ◎
+        </span>
+        <span className="navbar-loc-text">{label}</span>
+        <span className="navbar-loc-caret" aria-hidden="true">
+          ▾
+        </span>
+      </button>
+      {open && (
+        <div className="sb-pop" style={{ top: 'calc(100% + 10px)' }}>
+          <LocationPicker
+            selected={belt ? [belt] : []}
+            onToggle={pick}
+            onClear={() => {
+              choose('');
+              markAsked();
+              close();
+            }}
+            onDone={close}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Top bar. What it shows depends on whether the visitor is logged in and which roles they have. */
 export default function Navbar() {
@@ -26,10 +77,14 @@ export default function Navbar() {
   return (
     <header className="navbar">
       <div className="container navbar-inner">
+        {/* The wordmark is a separate span so narrow screens can drop it and
+            keep the mark, the belt picker and the menu button on one row. */}
         <Link to="/" className="navbar-brand" onClick={closeMenu}>
           <span className="navbar-mark">SB</span>
-          Studio Booking
+          <span className="navbar-wordmark">Studio Booking</span>
         </Link>
+
+        <LocationControl />
 
         <Button className="navbar-toggle" variant="ghost" size="sm" onClick={() => setMenuOpen((open) => !open)}>
           Menu

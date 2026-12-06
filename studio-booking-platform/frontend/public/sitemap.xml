@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Static entries only: the landing page, search, and one page per belt and
+  shoot type. Individual studio URLs change as owners publish, so generate
+  those from studio-service (GET /api/v1/studios) at build or deploy time and
+  append them here. Replace example.com with the real domain.
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://example.com/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://example.com/studios</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>https://example.com/list-your-studio</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+
+  <url><loc>https://example.com/studios?cities=Mumbai</loc><priority>0.8</priority></url>
+  <url><loc>https://example.com/studios?cities=Thane</loc><priority>0.8</priority></url>
+  <url><loc>https://example.com/studios?cities=Navi%20Mumbai</loc><priority>0.8</priority></url>
+  <url><loc>https://example.com/studios?cities=Panvel</loc><priority>0.8</priority></url>
+  <url><loc>https://example.com/studios?cities=Lonavala</loc><priority>0.8</priority></url>
+  <url><loc>https://example.com/studios?cities=Karjat</loc><priority>0.8</priority></url>
+  <url><loc>https://example.com/studios?cities=Alibaug</loc><priority>0.8</priority></url>
+
+  <url><loc>https://example.com/studios?shoot=ad-film</loc><priority>0.7</priority></url>
+  <url><loc>https://example.com/studios?shoot=feature</loc><priority>0.7</priority></url>
+  <url><loc>https://example.com/studios?shoot=music-video</loc><priority>0.7</priority></url>
+  <url><loc>https://example.com/studios?shoot=song</loc><priority>0.7</priority></url>
+  <url><loc>https://example.com/studios?shoot=podcast</loc><priority>0.7</priority></url>
+  <url><loc>https://example.com/studios?shoot=fashion</loc><priority>0.7</priority></url>
+  <url><loc>https://example.com/studios?shoot=portfolio</loc><priority>0.7</priority></url>
+  <url><loc>https://example.com/studios?shoot=dance</loc><priority>0.7</priority></url>
+  <url><loc>https://example.com/studios?shoot=event</loc><priority>0.7</priority></url>
+  <url><loc>https://example.com/studios?shoot=product</loc><priority>0.7</priority></url>
+  <url><loc>https://example.com/studios?shoot=wedding</loc><priority>0.7</priority></url>
+  <url><loc>https://example.com/studios?shoot=reels</loc><priority>0.7</priority></url>
+  <url><loc>https://example.com/studios?shoot=corporate</loc><priority>0.7</priority></url>
+</urlset>

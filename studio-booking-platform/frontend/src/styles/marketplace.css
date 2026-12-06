@@ -12,7 +12,23 @@
   /* Pulls up through the padding PublicLayout's .container adds, so the hero
      sits flush under the navbar. */
   margin-top: calc(var(--space-6) * -1);
-  padding: var(--space-8) 0 var(--space-7);
+  /* Room under the search bar for the tallest open panel, so no dropdown ever
+     lands on the stat band below. Measured, not guessed: the calendar is the
+     tallest, and a panel opens 6px below the bar, so this floor must be at
+     least (tallest panel + 6). The calendar sets it: a six-week month such as
+     May 2027 is 232px, which is why the floor is 238px and not the ~200px a
+     five-week month like December would suggest. Re-measure with
+     scratchpad/uitest/months.mjs if the calendar changes. The vh term gives
+     taller screens a little more air; the cap stops the hero turning into a
+     cavern of empty photo when nothing is open. */
+  /* Top padding scales with the viewport: a 62px headline sitting 48px under
+     the navbar read as cramped. */
+  /* The bottom figure also has to clear the wave, which rides on top of the
+     cream block and is at its tallest on the left, exactly where the first two
+     panels open. Block + wave crest, measured, is ~150px against the old
+     block's flat 112px, so this is 40px more than the panel maths alone asks
+     for. scratchpad/uitest/cutclear.mjs measures the real gap. */
+  padding: clamp(3rem, 7vh, 4.5rem) 0 clamp(436px, 41vh, 452px);
   color: #fff;
   background-color: var(--brand-900);
   /* Deliberately NOT `overflow: hidden`: the search bar's dropdowns hang below
@@ -27,10 +43,42 @@
   position: absolute;
   inset: 0;
   z-index: -2;
+  /* Clips the frame below. The hero itself cannot clip, because the search
+     bar's panels hang out of its bottom edge. */
+  overflow: hidden;
+}
+
+/* The frame, held inside that clip and deliberately larger than it.
+   The source is a wide shot of the whole stage with a black curtain down each
+   side, and uncropped those two dead columns landed exactly where the hero is
+   widest, so the right of the banner was a black rectangle. Oversizing by a
+   fifth on each side pushes the curtains out of shot and brings the lit cyc,
+   the softboxes and the stands up to fill the half of the frame the green does
+   not cover. */
+.hero-media::before {
+  content: '';
+  position: absolute;
+  /* Asymmetric on purpose. The frame is wider than the hero and hangs off the
+     right, which slides the lit part of the stage out from under the green
+     field and into the open half, and carries the black curtain on the far
+     side of the stage off the edge entirely. A symmetric zoom cannot do this:
+     `cover` on a box wider than the image leaves no horizontal slack for
+     `background-position` to take up, so the frame stays centred however the
+     percentages are set. */
+  inset: -12% -34% -12% 0;
   background-image: var(--hero-image, none);
   background-size: cover;
-  background-position: center 58%;
-  overflow: hidden;
+  background-position: 50% 56%;
+  /* Graded warm and bright rather than left as shot. The photograph is a cool,
+     evenly lit cyc stage; the reference's banner is a warm tungsten set, and
+     the warmth is most of why it reads as inviting instead of clinical. The
+     sepia pass tints, saturate puts the colour back, brightness lifts it out
+     of the green wash on top. */
+  /* Brightness is held just above 1. The cyc is the brightest thing in the
+     frame already, and anything near 1.3 blew it to flat paper on a wide
+     screen, where `cover` crops into the middle of the shot and the wall fills
+     most of the open half. */
+  filter: brightness(1.06) saturate(1.22) sepia(0.22) contrast(1.06);
 }
 
 .hero::after {
@@ -38,25 +86,149 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  /* Heavy on the left where the headline sits, opening up on the right so the
-     photograph is actually legible. */
+  /* Solid brand green over the copy, clearing to nothing over the right half,
+     which is the arrangement in the reference: a flat green field on the left
+     with the shoot itself bright and ungraded on the right.
+     The stops are in px off `--page-inset-x`, not in per cent. Per cent is
+     measured against the viewport while the text is anchored to the centred
+     container, so the two drift apart as the window narrows: that is what put
+     the headline at 1.83:1 at 1024px when this gradient was last written in
+     per cent. Keyed to the inset, the green always ends the same distance past
+     the end of the text, at every width.
+     Verified by sampling the rendered pixels behind each line of text rather
+     than by eye: scratchpad/uitest/contrast.mjs. */
   background: linear-gradient(
-      100deg,
-      rgba(4, 37, 26, 0.92) 0%,
-      rgba(5, 45, 31, 0.78) 38%,
-      rgba(8, 60, 42, 0.42) 72%,
-      rgba(10, 69, 49, 0.26) 100%
+      93deg,
+      rgba(4, 37, 26, 1) 0,
+      rgba(4, 37, 26, 0.99) calc(var(--page-inset-x) + 430px),
+      rgba(4, 37, 26, 0.88) calc(var(--page-inset-x) + 660px),
+      rgba(4, 37, 26, 0.42) calc(var(--page-inset-x) + 850px),
+      rgba(4, 37, 26, 0.1) calc(var(--page-inset-x) + 1000px),
+      rgba(4, 37, 26, 0) calc(var(--page-inset-x) + 1120px)
     ),
-    radial-gradient(120% 90% at 10% 0%, rgba(47, 161, 120, 0.18) 0%, transparent 58%);
+    linear-gradient(180deg, rgba(4, 37, 26, 0.26) 0%, transparent 24%, transparent 74%, rgba(4, 37, 26, 0.32) 100%);
 }
 
-.hero-inner { max-width: 940px; }
+/* Below 920 the copy runs the full width, so a gradient that clears by the
+   right half would clear out from under the text. The vertical wash that
+   replaces it lives with the rest of the narrow-screen rules further down. */
+
+/* No max-width override here. This element is also .container: narrowing it
+   made it re-centre, which pushed the hero text ~130px right of every heading
+   below. It keeps the page's 1200px grid, and the blocks inside it are what
+   get constrained. */
+/* Hero copy is left aligned, on the same margin as every section below it. */
+.hero-title { max-width: 680px; }
+
+/* No dark pad behind the copy any more. The green field in `.hero::after` is
+   solid across the whole text column and keyed to the same `--page-inset-x`
+   the container is, so it cannot drift away from the text the way a
+   percentage gradient did. One layer instead of two, and no masked block with
+   edges to feather. */
+.hero-inner { position: relative; z-index: 1; }
+
+/* The page colour sweeps back in across the foot of the hero, carrying the
+   live counts, and meets the photograph on a wave rather than on a cut.
+   It sits in the hero's bottom padding, which is sized to clear the tallest
+   open search panel plus this block, so a dropdown never lands on the counts. */
+.hero-cut {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* Keep this and the hero's bottom padding in step. The padding is the sum of
+     the panel clearance, this block and the wave above it, so growing the band
+     without growing the padding eats the gap an open dropdown needs. */
+  min-height: 118px;
+  display: flex;
+  align-items: center;
+  background: var(--color-bg);
+}
+
+/* The wave itself. An SVG rather than a border radius: a radius can only turn
+   a corner, so one edge always arrives straight and the other leaves straight.
+   The path is a pair of cubics that crest on the left, fall across the middle
+   and level out on the right, which is the line the reference draws.
+   `preserveAspectRatio: none` lets the same path stretch to any width without
+   the curve ever getting steeper, so the sweep stays long and shallow from a
+   phone to a 2560px monitor. */
+.hero-wave {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  /* Overlaps the block below by a pixel. The SVG scales to fractional heights,
+     and without the overlap the antialiased bottom of the path and the top of
+     the block leave a hairline of photo between them. */
+  margin-bottom: -1px;
+  display: block;
+  width: 100%;
+  height: clamp(44px, 4.4vw, 72px);
+  fill: var(--color-bg);
+  pointer-events: none;
+}
+
+/* Spread across the container, not bunched at the left. The band runs the full
+   width of the page now, so four facts sitting in its first third left two
+   thirds of empty cream. `space-between` puts an equal gap between every item,
+   which lands each rule midway between the two figures it divides.
+   The right padding matches the left inset, so the first and last figure line
+   up with the page's own margins rather than with the window's. */
+.hero-cut-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  width: 100%;
+  padding-right: var(--page-inset-x);
+}
+.hero-cut .hero-stat-value { font-size: 2.05rem; }
+.hero-cut .hero-stat-label { font-size: 0.92rem; }
+
+/* 920, the same breakpoint at which the search panels become a bottom sheet.
+   Above it the cut floats in the hero's bottom padding and that padding is
+   sized to clear an open panel; below it there is no dropdown to clear, so the
+   block joins the flow as a flat strip and the padding goes with it. Driving
+   both off one number is what keeps them from disagreeing. */
+@media (max-width: 920px) {
+  .hero-cut {
+    /* Relative, not static: the wave is positioned against this block. */
+    position: relative;
+    min-height: 0;
+    margin-top: var(--space-6);
+    padding: var(--space-4) var(--gutter);
+  }
+  /* A shallower wave. The full-height one spans so little width here that it
+     reads as a slant rather than a curve. */
+  .hero-wave { height: 32px; }
+  /* The strip carries the gutter itself now, so the inset on the inner would
+     be a second one. Four figures do not fit across a phone, so they wrap and
+     pack from the left: `space-between` on a wrapped row strands the last item
+     against the right edge with a hole beside it. */
+  .hero-cut-inner {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: var(--space-4) var(--space-6);
+    padding-right: 0;
+    padding-left: 0;
+  }
+  .hero-cut .hero-stat-value { font-size: 1.7rem; }
+}
+
+/* The same gold rule the section headings use, opening the page. */
+.hero-rule {
+  display: block;
+  width: 34px;
+  height: 2px;
+  margin-bottom: var(--space-5);
+  background: var(--gold-500);
+}
 
 .hero-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-5);
   padding: 5px 14px 5px 10px;
   font-size: 0.8rem;
   font-weight: 650;
@@ -70,8 +242,12 @@
 .hero-eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold-500); }
 
 .hero-title {
-  margin: 0 0 var(--space-4);
+  /* 32px under a 62px headline, not 16px. Display type needs roughly half its
+     own size beneath it or the standfirst reads as part of the headline.
+     Line-height is set here rather than on .display, which other pages share. */
+  margin: 0 0 var(--space-6);
   font-size: clamp(2.1rem, 1.3rem + 3.4vw, 3.9rem);
+  line-height: 1.1;
   color: #fff;
 }
 .hero-title em {
@@ -80,8 +256,12 @@
 }
 
 .hero-sub {
-  max-width: 620px;
-  margin: 0 0 var(--space-6);
+  /* Narrower than it was: the standfirst is the widest thing on the dark side
+     of the hero, so its measure sets how far right the wash has to stay dark.
+     Pulling it in lets the photograph come through sooner. */
+  max-width: 520px;
+  /* The standfirst and the bar are separate moves; 32px ran them together. */
+  margin: 0 0 var(--space-7);
   font-size: clamp(1rem, 0.95rem + 0.3vw, 1.15rem);
   line-height: 1.55;
   color: rgba(255, 255, 255, 0.82);
@@ -93,12 +273,18 @@
    state stays inside it, so nothing bleeds across a neighbour. */
 .sb {
   display: grid;
-  grid-template-columns: 1.25fr 1.15fr 0.95fr 0.85fr auto;
-  align-items: stretch;
-  gap: 2px;
-  padding: 6px;
+  /* Four equal fields. They used to be weighted (1.25 / 1.15 / 0.95 / 0.85) to
+     give the longest label room while the text was left aligned. Centred text
+     makes that unevenness obvious as four labels sitting at uneven intervals,
+     so the columns are equal and the long label is handled by the shorter
+     wording on narrow screens instead. minmax(0, ...) keeps a long value from
+     forcing a track wider than its share. */
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 0;
+  padding: 10px 10px 10px 4px;
   background: var(--paper);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
 }
 
@@ -107,20 +293,32 @@
 .sb-seg-btn {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   justify-content: center;
-  gap: 3px;
+  gap: 7px;
   width: 100%;
   height: 100%;
-  min-height: 58px;
+  min-height: 62px;
   padding: 0.5rem 1.1rem;
   font: inherit;
   text-align: left;
   background: transparent;
   border: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius);
   cursor: pointer;
   transition: background 0.16s var(--ease);
 }
+
+/* Label row: a short rule, then the question. */
+.sb-seg-label { display: flex; align-items: center; gap: 7px; }
+.sb-seg-rule { width: 14px; height: 1px; flex: none; background: var(--gold-500); }
+
+/* Value row: icon, current value, chevron. */
+.sb-seg-row { display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; }
+.sb-seg-icon { width: 17px; height: 17px; flex: none; color: var(--brand-600); }
+.sb-seg-caret { flex: none; margin-left: auto; color: var(--ink-300); display: flex; }
+.sb-seg-caret svg { width: 15px; height: 15px; }
+.sb-seg.is-open .sb-seg-caret { color: var(--brand-600); transform: rotate(180deg); }
 .sb-seg-btn:hover { background: var(--brand-50); }
 .sb-seg.is-open .sb-seg-btn { background: var(--brand-50); }
 .sb-seg-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
@@ -130,9 +328,9 @@
 .sb-seg + .sb-seg::before {
   content: '';
   position: absolute;
-  left: -2px;
-  top: 22%;
-  height: 56%;
+  left: 0;
+  top: 20%;
+  height: 60%;
   border-left: 1px solid var(--ink-100);
   transition: opacity 0.14s var(--ease);
 }
@@ -140,38 +338,130 @@
 .sb:focus-within .sb-seg::before { opacity: 0; }
 
 .sb-seg-label {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  /* Sentence case questions rather than uppercase keys: the field reads as a
+     question the person answers, which is the pattern in the reference. */
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-400);
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Long label on wide screens, short one once the bar becomes a 2x2 grid.
+   Same swap for the placeholder: at a half-width field "Select category" was
+   clipped by 53px, while "Category" fits. */
+.sb-seg-label-short,
+.sb-seg-ph-short { display: none; }
+@media (max-width: 620px) {
+  .sb-seg-label-full,
+  .sb-seg-ph-full { display: none; }
+  .sb-seg-label-short,
+  .sb-seg-ph-short { display: inline; }
+}
+/* The smallest phones still ran "Category" 7px past a half-width field, so the
+   field's own chrome gives the text back the room. */
+@media (max-width: 400px) {
+  .sb-seg-btn { padding: 0.5rem 0.7rem; }
+  .sb-seg-row { gap: 7px; }
+  .sb-seg-caret svg { width: 13px; height: 13px; }
 }
 .sb-seg-value {
-  font-size: 0.95rem;
-  font-weight: 650;
+  /* max-width is load-bearing now that the column is centred: a centred flex
+     item sizes to its content and would push past the segment instead of
+     ellipsising. */
+  min-width: 0;
+  font-size: 0.93rem;
+  font-weight: 600;
   color: var(--ink-900);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sb-seg-value.is-empty { font-weight: 500; color: var(--ink-300); }
+.sb-seg-value.is-empty { font-weight: 500; color: var(--ink-400); }
 
+/* Shared dropdown shell. Anchored to its parent's left edge by default, which
+   is what the navbar's belt picker needs: that button is only ~145px wide, so
+   centring a 618px panel on it pushed the panel off the left of the screen
+   between 921px and 1253px. The hero bar opts into centring below. */
 .sb-pop {
   position: absolute;
   z-index: 60;
   top: calc(100% + 12px);
   left: 0;
   min-width: 300px;
+  /* Wide enough for the belt chips at their natural 600px. */
+  max-width: min(640px, calc(100vw - 2rem));
   padding: var(--space-2);
   background: var(--paper);
   border: var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
 }
-.sb-pop-right { left: auto; right: 0; }
+
+/* The hero's panel gets its `left` set inline by HeroSearch, which centres it
+   on the field you clicked and clamps it to the bar. `left: 0` is only the
+   value it holds for the instant before that runs, and the value it keeps if
+   JS never does. */
+.sb .sb-pop { left: 0; transform: none; }
+
+/* Caret pointing back at the field that opened the panel. It is positioned
+   from --sb-caret, which tracks the field rather than the panel, so a panel
+   that had to be clamped to the bar's edge still points at its own field.
+   A rotated square rather than a border triangle, so it picks up the panel's
+   own border and reads as one shape with it. */
+.sb .sb-pop::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: var(--sb-caret, 50%);
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  background: var(--paper);
+  border-top: var(--border);
+  border-left: var(--border);
+  border-radius: 3px 0 0 0;
+  transform: rotate(45deg);
+}
+
+/* Scrim behind an open search panel. Sits under the bar but over the page. */
+.sb-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  /* Deep enough to read as a deliberate focus layer. At 0.42 it looked like
+     the page had simply gone washed out rather than stepped back. */
+  background: rgba(4, 37, 26, 0.52);
+  animation: sb-fade 0.16s var(--ease);
+}
+@keyframes sb-fade { from { opacity: 0; } to { opacity: 1; } }
+.sb { position: relative; z-index: 50; max-width: 1040px; }
+.sb.is-active { box-shadow: 0 10px 40px rgba(4, 37, 26, 0.35), var(--shadow-lg); }
 
 .sb-list { display: grid; gap: 1px; max-height: 330px; overflow-y: auto; }
+/* Three columns, names only. The blurbs belong on the cards further down the
+   page; repeating them here doubles the panel height for no gain. */
+/* 196px is measured, not picked: the longest label ("Wedding & pre-wedding")
+   needs 195px including the option's padding. Below that it wrapped onto a
+   second line and left the last row taller than the three above it.
+   Three columns, not two: at two the twelve categories run to six rows and
+   251px, which made this the tallest panel on the page and pushed the hero's
+   bottom padding out to match. Three keeps it to four rows. */
+.sb-list-split { grid-template-columns: repeat(3, minmax(196px, 1fr)); gap: 2px; }
+.sb-list-split .sb-opt { padding: 0.5rem 0.6rem; }
+.sb-list-split .sb-opt-sub { display: none; }
+
+/* How long: presets plus a free number, since shoots are not only 4/8/10/12. */
+/* Wide enough for all four presets on one row. */
+.sb-hours { width: 348px; max-width: 100%; padding: var(--space-2); }
+.sb-hours-row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+.sb-hours-custom { display: flex; flex-direction: column; gap: var(--space-2); }
+.sb-hours-input { display: flex; align-items: center; gap: var(--space-2); }
+.sb-hours-input .input { width: 110px; }
+.sb-hours-unit { font-size: 0.88rem; color: var(--ink-400); }
 .sb-opt {
   display: flex;
   align-items: center;
@@ -197,14 +487,14 @@
   justify-content: center;
   gap: var(--space-2);
   padding: 0 1.7rem;
-  min-height: 58px;
+  min-height: 56px;
+  border-radius: var(--radius-pill);
   font: inherit;
   font-size: 0.98rem;
   font-weight: 700;
   color: #fff;
   background: var(--brand-600);
   border: 0;
-  border-radius: var(--radius-lg);
   cursor: pointer;
   transition: background 0.16s var(--ease);
 }
@@ -213,12 +503,14 @@
 .sb-submit-icon { width: 18px; height: 18px; flex: none; }
 
 /* Calendar ----------------------------------------------------------------- */
-.calendar { width: 294px; padding: var(--space-2); }
-.calendar-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
+/* Sized so six rows of dates plus the header still fit between the search bar
+   and the end of the hero. See the padding note on .hero. */
+.calendar { width: 294px; max-width: 100%; margin-inline: auto; padding: var(--space-2); }
+.calendar-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-1); }
 .calendar-month { font-size: 0.92rem; font-weight: 700; color: var(--ink-900); }
 .calendar-nav {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   font-size: 1.1rem;
   line-height: 1;
   color: var(--ink-600);
@@ -235,8 +527,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 26px;
-  font-size: 0.7rem;
+  height: 16px;
+  font-size: 0.68rem;
   font-weight: 700;
   color: var(--ink-300);
 }
@@ -244,9 +536,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 36px;
+  height: 23px;
   font: inherit;
-  font-size: 0.86rem;
+  font-size: 0.83rem;
   font-weight: 600;
   color: var(--ink-800);
   background: transparent;
@@ -259,18 +551,19 @@
 .calendar-day.is-today { box-shadow: inset 0 0 0 1px var(--brand-200); }
 .calendar-day.is-selected { color: #fff; background: var(--brand-600); }
 .calendar-day.is-selected:hover { background: var(--brand-700); color: #fff; }
-.calendar-foot { display: flex; justify-content: flex-end; margin-top: var(--space-2); padding-top: var(--space-2); border-top: var(--border); }
+/* No .calendar-foot: a "Clear date" row that appeared only once a date was
+   chosen grew the panel by 36px on the click, pushing it over the band below.
+   Clicking the selected day clears it instead. */
 
 /* Location picker ----------------------------------------------------------- */
-.locate { width: 360px; max-width: 100%; padding: var(--space-2); }
-.locate-search { margin-bottom: var(--space-2); }
+.locate { width: 600px; max-width: 100%; padding: var(--space-2); }
 .locate-me {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  padding: 0.55rem 0.7rem;
-  margin-bottom: var(--space-3);
+  padding: 0.5rem 0.7rem;
+  margin-bottom: var(--space-2);
   font: inherit;
   font-size: 0.9rem;
   font-weight: 700;
@@ -285,27 +578,92 @@
 .locate-me-icon { font-size: 1rem; }
 .locate-error { margin: 0 0 var(--space-3); font-size: 0.8rem; color: var(--color-danger); }
 
-.locate-title { margin-bottom: var(--space-2); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-400); }
-.locate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); max-height: 320px; overflow-y: auto; padding-bottom: 2px; }
-.locate-tile {
+.locate-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
+.locate-title { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-400); }
+.locate-clear {
+  padding: 0;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--brand-700);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.locate-clear:hover { text-decoration: underline; }
+
+/* Photo tiles. Four columns with Mumbai spanning two makes eight cells for
+   seven belts, so both rows are flush and there is no empty cell beside
+   Alibaug. The tile height is the panel's whole budget: two rows plus the
+   locate button and the heading has to stay under the calendar's 232px, which
+   is what the hero's bottom padding is sized around. Re-measure with
+   scratchpad/uitest/cutclear.mjs before making these taller. */
+.locate-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.locate-tiles .loc-tile:first-child { grid-column: span 2; }
+.loc-tile {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0.6rem 0.7rem;
+  display: block;
+  height: 60px;
+  padding: 0;
+  overflow: hidden;
   font: inherit;
   text-align: left;
-  background: var(--paper);
-  border: var(--border);
-  border-radius: var(--radius);
+  background: var(--brand-800);
+  border: 0;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.14s var(--ease);
+  isolation: isolate;
 }
-.locate-tile:hover { border-color: var(--brand-400); background: var(--brand-50); }
-.locate-tile.is-active { border-color: var(--brand-600); background: var(--brand-50); box-shadow: inset 0 0 0 1px var(--brand-600); }
-.locate-tile-name { font-size: 0.88rem; font-weight: 700; color: var(--ink-900); }
-.locate-tile-sub { font-size: 0.73rem; color: var(--ink-400); line-height: 1.3; }
-.locate-tick { position: absolute; top: 6px; right: 8px; font-size: 0.75rem; font-weight: 800; color: var(--brand-600); }
+.loc-tile img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.25s var(--ease);
+}
+/* Dark at the foot so the name holds up over any photo, clear at the top so
+   the place is still recognisable. */
+.loc-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(4, 37, 26, 0.08) 34%, rgba(4, 37, 26, 0.88) 100%);
+}
+.loc-tile:hover img { transform: scale(1.06); }
+.loc-tile-name {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 7px;
+  z-index: 1;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+.loc-tile.is-active { box-shadow: 0 0 0 2px var(--brand-600); }
+.loc-tile-tick {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #fff;
+  background: var(--brand-600);
+  border-radius: 50%;
+}
+
+/* Only the mobile bottom sheet needs an explicit dismiss; on desktop the panel
+   closes on click-outside, and a footer here would add 44px to a panel that
+   has to fit between the search bar and the end of the hero. */
+.locate-foot { display: none; margin-top: var(--space-3); }
 
 /* Dropdown panel shared by the district picker and the shoot-type picker. */
 .picker { position: relative; }
@@ -346,29 +704,50 @@
 .picker-option.is-selected { background: var(--brand-50); font-weight: 650; }
 .picker-foot { display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-1); border-top: var(--border); margin-top: var(--space-2); }
 
-/* 3. Trust strip ------------------------------------------------------------ */
-/* Sits directly under the search bar, where this category always puts proof. */
-.trust-strip {
+/* 3. Stat band --------------------------------------------------------------- */
+/* Real counts from the catalogue. Kept out of the hero so the search panels
+   have the space below the bar to themselves. */
+.stat-band { background: var(--paper); border-bottom: var(--border); }
+.stat-band-inner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-6);
-  margin-top: var(--space-5);
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 0.88rem;
-}
-.trust-item { display: inline-flex; align-items: center; gap: var(--space-2); }
-.trust-item strong { color: #fff; font-weight: 700; }
-.trust-tick {
-  display: inline-flex;
-  align-items: center;
+  /* Centred on the page, unlike the hero copy above and the sections below,
+     which sit on the left margin. Each wrapped row centres on its own. */
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: rgba(47, 161, 120, 0.25);
-  color: var(--brand-200);
-  font-size: 0.7rem;
+  gap: var(--space-5) var(--space-7);
+  /* padding-block, not the shorthand: this element is also .container, and the
+     shorthand wiped its horizontal padding, pushing the row 24px out of line
+     with every heading on the page. */
+  padding-block: var(--space-5);
+}
+.hero-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.hero-stat-value {
+  font-size: 1.7rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--ink-900);
+  line-height: 1.1;
+}
+.hero-stat-label { font-size: 0.82rem; font-weight: 600; color: var(--ink-400); }
+.hero-stats-rule { align-self: stretch; width: 1px; background: var(--ink-200); }
+/* Once the band wraps, a separator ends up stranded at the start or end of a
+   row ("| ₹100 |"), which reads as a stray mark. The gap alone separates the
+   stats well enough at these widths. */
+@media (max-width: 760px) {
+  .hero-stats-rule { display: none; }
+}
+/* Below 700 the four will not sit on one line. Left to wrap, flex packs each
+   row by content width, so "lowest hourly rate" on the second row starts well
+   left of "localities covered" above it and the block reads as four loose
+   labels rather than a table. A two column grid lands them under each other. */
+@media (max-width: 700px) {
+  .hero-cut-inner {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-items: start;
+    gap: var(--space-4) var(--space-5);
+  }
 }
 
 /* 4. Sections and headings --------------------------------------------------- */
@@ -384,13 +763,40 @@
   gap: var(--space-3);
   margin-bottom: var(--space-5);
 }
-.section-head h2 { margin-bottom: var(--space-1); }
+/* A short gold rule above every section heading. One motif, repeated, which is
+   what makes a page of separate blocks read as one publication. */
+.section-head h2::before {
+  content: '';
+  display: block;
+  width: 30px;
+  height: 2px;
+  margin-bottom: var(--space-3);
+  background: var(--gold-500);
+}
+.section-head h2 {
+  margin-bottom: var(--space-1);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-variation-settings: 'SOFT' 28, 'WONK' 0, 'opsz' 36;
+  letter-spacing: -0.015em;
+  font-size: clamp(1.5rem, 1.2rem + 1.1vw, 2rem);
+}
 .section-head p { margin: 0; color: var(--ink-400); max-width: 60ch; }
 .section-link { font-weight: 650; font-size: 0.92rem; white-space: nowrap; }
 
 /* 5. Chips ------------------------------------------------------------------- */
 .chip-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.chip-scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-2); scrollbar-width: thin; }
+/* Twelve shoot types do not fit the strip: at 1440px seven sit off to the
+   right, and a trackpad shows no scrollbar to say so. The fade tells you the
+   row carries on. -webkit-mask-image is still needed for Safari. */
+.chip-scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+  scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 46px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 46px), transparent);
+}
 .chip {
   display: inline-flex;
   align-items: center;
@@ -416,11 +822,27 @@
 .chip-count { font-weight: 500; opacity: 0.7; }
 
 /* 5b. Shoot-type cards ------------------------------------------------------- */
-.shoot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: var(--space-4); }
+/* Fixed four across: twelve shoot types land as three full rows with no
+   orphan card trailing the last one. */
+/* Six across, two rows, which is exactly the twelve categories. Denser and
+   more landscape than before, so the grid reads as a contact sheet of spaces
+   rather than four big posters. */
+.shoot-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); }
+@media (max-width: 1180px) { .shoot-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 820px) { .shoot-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .shoot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .shoot-card {
   position: relative;
   display: block;
+  /* 4:3, not 3:2. At six across a 3:2 card is only ~127px tall, and a wrapping
+     name plus a two line blurb climbed out of the bottom gradient and sat on
+     the bright part of the photograph. */
   aspect-ratio: 4 / 3;
+  /* Shows through when a card has no photo yet, so a missing file still reads
+     as a designed tile rather than a broken image. */
+  background-image: repeating-linear-gradient(58deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 14px),
+    radial-gradient(130% 85% at 80% 12%, rgba(47, 161, 120, 0.45) 0%, transparent 62%),
+    linear-gradient(158deg, var(--brand-700) 0%, var(--brand-950) 100%);
   border-radius: var(--radius-lg);
   overflow: hidden;
   isolation: isolate;
@@ -433,6 +855,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
+  /* One grade over a mixed set of sources. The photos come from different
+     shoots with different exposure and saturation, so without this the grid
+     reads as twelve borrowed pictures rather than one collection. */
+  filter: saturate(0.9) contrast(1.05) brightness(0.96);
   transition: transform 0.5s var(--ease);
 }
 .shoot-card::after {
@@ -440,13 +867,46 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(176deg, rgba(4, 37, 26, 0.1) 25%, rgba(4, 37, 26, 0.88) 100%);
+  /* Weighted to the bottom, where the text sits, rather than dimming the whole
+     picture. Keeps the photograph visible and the label readable on both the
+     bright and the dark images. */
+  background: linear-gradient(
+    180deg,
+    rgba(4, 37, 26, 0.04) 0%,
+    rgba(4, 37, 26, 0.16) 42%,
+    rgba(4, 37, 26, 0.68) 76%,
+    rgba(4, 37, 26, 0.9) 100%
+  );
 }
 .shoot-card:hover { text-decoration: none; }
 .shoot-card:hover img { transform: scale(1.06); }
-.shoot-card-body { position: absolute; left: var(--space-4); right: var(--space-4); bottom: var(--space-4); }
-.shoot-card-name { font-size: 1rem; font-weight: 700; color: #fff; line-height: 1.3; }
-.shoot-card-sub { font-size: 0.78rem; color: rgba(255, 255, 255, 0.72); }
+.shoot-card-body { position: absolute; left: var(--space-3); right: var(--space-3); bottom: var(--space-3); }
+/* 0.8rem keeps the longest labels ("Product & e-commerce", "Wedding &
+   pre-wedding") on one line at a sixth of the row. */
+.shoot-card-name { font-size: 0.8rem; font-weight: 700; color: #fff; line-height: 1.25; }
+/* One line, clipped. The blurb is a hint, not the label, and letting it wrap
+   is what pushed the text block off the gradient. */
+.shoot-card-sub {
+  margin-top: 2px;
+  font-size: 0.7rem;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.86);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Stands in for a photograph on the categories that do not have one yet. */
+.shoot-card-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 56px;
+  height: 56px;
+  transform: translate(-50%, -70%);
+  color: rgba(255, 255, 255, 0.34);
+}
+.shoot-card:hover .shoot-card-icon { color: rgba(255, 255, 255, 0.5); }
 
 /* 6. Location tiles ---------------------------------------------------------- */
 .tile-grid {
@@ -455,16 +915,27 @@
   gap: var(--space-4);
 }
 
-/* Districts: a 4-up grid where the lead belt takes a double-width cell, so
-   seven tiles fill two rows exactly instead of leaving a ragged tail. */
-.tile-grid-districts { grid-template-columns: repeat(4, 1fr); }
-.tile-grid-districts .tile:first-child { grid-column: span 2; }
+/* All seven belts in one complete row. Seven equal columns rather than a
+   4-up grid with a double-width lead tile: one row of seven needs no trick to
+   avoid a ragged tail, and it matches the single rail in the reference. */
+.tile-grid-districts { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-3); }
+/* Below seven-across, the lead belt takes a double-width cell so the seven
+   tiles still fill whole rows: 1x2 + 6 = 8 cells, which divides by both 4 and
+   2. Without it, seven tiles leave a 4/3 or a 2/2/2/1 tail. */
+@media (max-width: 1180px) {
+  .tile-grid-districts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tile-grid-districts .tile:first-child { grid-column: span 2; aspect-ratio: 8 / 5; }
+}
+/* No corner arrow on these: at a seventh of the row it landed on top of the
+   space count. The whole tile is the link anyway. */
+.tile-grid-districts .tile-arrow { display: none; }
 
 .tile {
   position: relative;
   display: block;
-  min-height: 190px;
-  padding: var(--space-4);
+  min-height: 0;
+  aspect-ratio: 4 / 5;
+  padding: var(--space-3);
   color: #fff;
   background-color: var(--brand-800);
   background-size: cover;
@@ -488,6 +959,22 @@
     ),
     radial-gradient(130% 80% at 85% 10%, rgba(47, 161, 120, 0.4) 0%, transparent 62%);
 }
+
+/* A tile with a photograph: the image sits under the same wash as the gradient. */
+.tile img {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s var(--ease);
+}
+.tile:hover img { transform: scale(1.05); }
+.tile:has(img)::before { opacity: 0.25; }
+.tile:has(img)::after {
+  background: linear-gradient(180deg, rgba(4, 37, 26, 0.25) 10%, rgba(4, 37, 26, 0.9) 100%);
+}
 .tile-arrow {
   position: absolute;
   right: var(--space-4);
@@ -507,9 +994,27 @@
 }
 .tile:hover { text-decoration: none; }
 .tile:hover::after { background: linear-gradient(180deg, rgba(4, 37, 26, 0.3) 20%, rgba(4, 37, 26, 0.92) 100%); }
-.tile-body { position: absolute; left: var(--space-4); right: var(--space-4); bottom: var(--space-4); }
-.tile-name { font-size: 1.05rem; font-weight: 700; color: #fff; }
-.tile-meta { font-size: 0.83rem; color: rgba(255, 255, 255, 0.75); }
+.tile-body { position: absolute; left: var(--space-3); right: var(--space-3); bottom: var(--space-3); }
+.tile-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #fff;
+}
+.tile-pin { width: 13px; height: 13px; flex: none; opacity: 0.9; }
+/* The blurb is hidden on these smaller tiles: at this width it truncated on
+   every one. It still carries on the belt pages. */
+.tile-meta { display: none; }
+/* How much is actually bookable in this belt, which is the thing a producer
+   is scanning for. */
+.tile-count {
+  margin-top: 2px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.84);
+}
 .tile-flag {
   position: absolute;
   top: var(--space-3);
@@ -529,6 +1034,59 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--space-5);
+}
+
+/* The landing page rail is a curated four, so it is capped at four across and
+   always fills one complete row. Left on auto-fill it stranded cards on a
+   half-empty last row at wide widths. The search results grid keeps auto-fill,
+   because there the row count follows however many spaces actually matched. */
+.studio-grid-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+@media (max-width: 1040px) {
+  .studio-grid-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .studio-grid-rail { grid-template-columns: 1fr; }
+}
+
+/* "From discovery to booking": the three steps between opening a listing and
+   holding a booking, plus the owner-side call to action, as one band. */
+.flow-band {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-5) var(--space-6);
+  background: var(--brand-50);
+  border: 1px solid var(--brand-100);
+  border-radius: var(--radius-lg);
+}
+.flow-intro h3 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; letter-spacing: -0.01em; }
+.flow-intro p { margin: 2px 0 0; font-size: 0.86rem; color: var(--ink-400); }
+
+.flow-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.flow-step { display: flex; align-items: center; gap: var(--space-4); }
+.flow-step-main { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.flow-icon { width: 22px; height: 22px; color: var(--brand-600); }
+.flow-step-title { font-size: 0.88rem; font-weight: 700; color: var(--ink-900); }
+.flow-step-sub { font-size: 0.76rem; color: var(--ink-400); }
+.flow-arrow { font-size: 1.3rem; line-height: 1; color: var(--brand-300, var(--ink-300)); }
+
+.flow-cta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.flow-cta p { margin: 0; font-size: 0.76rem; color: var(--ink-400); }
+
+@media (max-width: 1040px) {
+  .flow-band { grid-template-columns: 1fr; gap: var(--space-5); text-align: center; }
+  .flow-intro { text-align: center; }
+  .flow-cta { align-items: center; }
 }
 
 .studio-card {
@@ -593,16 +1151,27 @@
 .studio-card-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .studio-card-foot {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-4);
   margin-top: auto;
   padding-top: var(--space-3);
   border-top: var(--border);
 }
-.studio-card-price { font-size: 1.05rem; font-weight: 750; color: var(--ink-900); }
-.studio-card-price small { font-size: 0.78rem; font-weight: 600; color: var(--ink-400); }
-.studio-card-price-from { font-size: 0.72rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-400); display: block; }
+.studio-card-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.studio-card-row .studio-card-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-card-price { flex: none; font-size: 0.98rem; font-weight: 750; color: var(--ink-900); }
+.studio-card-price small { font-size: 0.76rem; font-weight: 600; color: var(--ink-400); }
+
+.studio-card-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  color: var(--ink-400);
+  min-width: 0;
+}
+.studio-card-fact svg { width: 14px; height: 14px; flex: none; }
+.studio-card-fact:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 8. Search results layout --------------------------------------------------- */
 .results-head {
@@ -618,7 +1187,10 @@
 
 .filter-bar {
   position: sticky;
-  top: 0;
+  /* Rests under the navbar rather than behind it. At top: 0 it stuck to the
+     viewport edge, where the navbar (z-index 50 to this bar's 30) covered it
+     completely and the filters vanished as soon as you scrolled. */
+  top: var(--navbar-h);
   z-index: 30;
   padding: var(--space-4) 0;
   background: rgba(248, 247, 243, 0.92);
@@ -658,7 +1230,9 @@
 .spec-value { font-size: 1.05rem; font-weight: 700; color: var(--ink-900); }
 
 /* Sticky booking rail - the commercial centre of the page. */
-.booking-rail { position: sticky; top: var(--space-4); }
+/* Offset by the navbar: at top: var(--space-4) the rail came to rest 55px
+   under it and the hourly price was hidden behind the header. */
+.booking-rail { position: sticky; top: calc(var(--navbar-h) + var(--space-4)); }
 .booking-card { padding: var(--space-5); background: var(--paper); border: var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); }
 .booking-price { display: flex; align-items: baseline; gap: var(--space-2); margin-bottom: var(--space-1); }
 .booking-price-amount { font-size: 1.75rem; font-weight: 750; letter-spacing: -0.02em; color: var(--ink-900); }
@@ -758,7 +1332,7 @@
 
 /* 12. Checkout --------------------------------------------------------------- */
 .checkout-layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--space-6); align-items: start; }
-.checkout-summary { position: sticky; top: var(--space-4); }
+.checkout-summary { position: sticky; top: calc(var(--navbar-h) + var(--space-4)); }
 
 .hold-banner {
   display: flex;
@@ -784,14 +1358,6 @@
 
 .pay-methods { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); font-size: 0.75rem; color: var(--ink-400); }
 .pay-chip { padding: 2px 8px; font-weight: 700; letter-spacing: 0.03em; background: var(--ink-100); border-radius: 4px; color: var(--ink-600); }
-
-/* 13. Ticker ----------------------------------------------------------------- */
-.ticker { overflow: hidden; padding: var(--space-3) 0; background: var(--brand-900); color: rgba(255, 255, 255, 0.86); }
-.ticker-track { display: flex; gap: var(--space-6); width: max-content; animation: ticker 38s linear infinite; }
-.ticker-item { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
-.ticker-item::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--brand-400); margin-left: var(--space-6); }
-@keyframes ticker { to { transform: translateX(-50%); } }
-.ticker:hover .ticker-track { animation-play-state: paused; }
 
 /* 14. Steps ------------------------------------------------------------------ */
 .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--space-5); counter-reset: step; }
@@ -847,10 +1413,83 @@
   .sb-seg + .sb-seg::before { display: none; }
   .sb-seg-btn { border: var(--border); min-height: 54px; }
   .sb-submit { grid-column: 1 / -1; min-height: 50px; }
-  .sb-pop { left: 0; right: 0; min-width: 0; }
-  .calendar, .locate { width: 100%; }
+  /* A segment is only half the bar wide here, so a panel anchored to it would
+     overflow. Below this width each panel becomes a bottom sheet: the standard
+     phone pattern, and it cannot collide with the page behind it. */
+  /* .sb .sb-pop is listed too: it is more specific than .sb-pop, so without it
+     the desktop centring would still win inside this block and the sheet would
+     jump half its width left once the slide-in animation finished. */
+  .sb-pop,
+  .sb .sb-pop {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    transform: none;
+    min-width: 0;
+    max-width: none;
+    max-height: 78vh;
+    overflow-y: auto;
+    margin: 0;
+    padding: var(--space-4) var(--space-4) var(--space-6);
+    border: 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    box-shadow: 0 -8px 40px rgba(4, 37, 26, 0.3);
+    animation: sb-sheet 0.2s var(--ease);
+  }
+  /* Grab handle, so it reads as a sheet rather than a stuck panel. Listed
+     under both selectors and resetting position/border/transform, because the
+     desktop caret rule is `.sb .sb-pop::before` and would otherwise outrank
+     this and turn the handle back into a caret. */
+  .sb-pop::before,
+  .sb .sb-pop::before {
+    content: '';
+    display: block;
+    position: static;
+    width: 38px;
+    height: 4px;
+    margin: 0 auto var(--space-3);
+    background: var(--ink-200);
+    border: 0;
+    border-radius: var(--radius-pill);
+    transform: none;
+  }
+  @keyframes sb-sheet { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .calendar, .locate, .sb-hours { width: 100%; }
+  /* In the sheet there is no click-outside target, so the belt picker needs a
+     visible way out. Hidden on desktop, where it would cost the panel 44px. */
+  .locate-foot { display: block; }
+  /* Two columns in the sheet: four across a phone makes each belt name narrower
+     than the name itself. The sheet scrolls, so the extra rows cost nothing. */
+  .locate-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .locate-tiles .loc-tile:first-child { grid-column: span 2; }
+  .loc-tile { height: 84px; }
+  .loc-tile-name { font-size: 0.9rem; }
+  /* The sheet has the room the dropdown does not, so give the dates back the
+     tap target that desktop trims away. */
+  .calendar-day { height: 38px; font-size: 0.95rem; }
+  .calendar-weekday { height: 24px; }
+  .sb-list-split { grid-template-columns: 1fr; max-height: 52vh; }
   .picker-panel { position: static; width: 100%; min-width: 0; box-shadow: none; margin-top: var(--space-2); }
-  .hero { padding: var(--space-7) 0 var(--space-6); }
+  /* No bottom padding: the cream strip is in the flow here and supplies the
+     hero's own bottom edge. A `var(--space-6)` bottom left a band of green
+     photo below the strip, because this shorthand runs after the rule that
+     zeroes it and reset it. Keep this value at 0 rather than reinstating the
+     shorthand. */
+  .hero { padding: var(--space-7) 0 0; }
+  /* The green field is built for a wide hero where the copy occupies the solid
+     left end. Squeezed into a phone it runs light under the right of every
+     line, and the standfirst measured 2.09:1. A straight vertical wash here
+     instead, which does not depend on the width at all. */
+  .hero::after {
+    background: linear-gradient(
+      180deg,
+      rgba(4, 37, 26, 0.9) 0%,
+      rgba(4, 37, 26, 0.8) 52%,
+      rgba(4, 37, 26, 0.86) 100%
+    );
+  }
   .gallery { grid-template-columns: 1fr 1fr; aspect-ratio: 4 / 3; }
   .gallery-item:first-child { grid-column: span 2; grid-row: auto; }
 }

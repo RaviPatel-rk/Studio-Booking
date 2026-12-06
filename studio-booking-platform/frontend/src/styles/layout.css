@@ -34,6 +34,29 @@
   box-shadow: var(--shadow-xs);
 }
 
+/* Belt selector, always on screen rather than buried in a search dropdown. */
+.navbar-loc { position: relative; flex: none; }
+.navbar-loc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.42rem 0.75rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--ink-800);
+  background: var(--brand-50);
+  border: 1px solid var(--brand-100);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  max-width: 210px;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.navbar-loc-btn:hover { background: var(--brand-100); border-color: var(--brand-200); }
+.navbar-loc-pin { color: var(--brand-600); font-size: 0.95rem; }
+.navbar-loc-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.navbar-loc-caret { color: var(--ink-400); font-size: 0.7rem; }
+
 .navbar-toggle { display: none; margin-left: auto; }
 .navbar-menu { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .navbar-links, .navbar-actions { display: flex; align-items: center; gap: var(--space-2); }
@@ -62,16 +85,45 @@
 .footer a:hover { color: #fff; }
 
 .footer-grid { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); gap: var(--space-6); margin-bottom: var(--space-6); }
-.footer-brand { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 1.05rem; font-weight: 800; color: #fff; margin-bottom: var(--space-3); }
+.footer-brand { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 1.05rem; font-weight: 800; color: #fff; margin-bottom: var(--space-1); }
 .footer-brand:hover { text-decoration: none; }
-.footer-blurb { max-width: 34ch; margin: 0; }
+/* Set in the display serif, the one place the marketing voice appears down
+   here, so the footer signs off rather than just stopping. */
+.footer-tagline {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.95rem;
+  color: var(--gold-500);
+}
+.footer-blurb { max-width: 34ch; margin: 0 0 var(--space-4); }
+
+.footer-social { display: flex; gap: var(--space-2); }
+.footer-social-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  color: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-sm);
+  transition: color 0.15s var(--ease), border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.footer-social-link svg { width: 17px; height: 17px; }
+.footer-social-link:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.08);
+  text-decoration: none;
+}
 .footer-title { margin-bottom: var(--space-3); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
 .footer-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-5); border-top: 1px solid rgba(255, 255, 255, 0.12); font-size: 0.85rem; }
 
 /* Dashboard shell (owner and admin) ---------------------------------------- */
 .dashboard { display: grid; grid-template-columns: 250px 1fr; gap: var(--space-6); align-items: start; }
-.sidebar { position: sticky; top: calc(70px + var(--space-4)); padding: var(--space-4); background: var(--paper); border: var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-xs); }
+.sidebar { position: sticky; top: calc(var(--navbar-h) + var(--space-4)); padding: var(--space-4); background: var(--paper); border: var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-xs); }
 .sidebar-title { margin-bottom: var(--space-3); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-400); }
 .sidebar-nav { display: flex; flex-direction: column; gap: 2px; }
 .sidebar-link { padding: 0.5rem var(--space-3); font-weight: 600; font-size: 0.92rem; color: var(--ink-600); border-radius: var(--radius-sm); }
@@ -80,12 +132,117 @@
 .sidebar-link.active:hover { color: #fff; background: var(--brand-700); }
 .dashboard-content { min-width: 0; }
 
+/* First-visit location prompt ---------------------------------------------- */
+.lp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background: rgba(4, 37, 26, 0.55);
+  backdrop-filter: blur(4px);
+}
+.lp-card {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: var(--space-6);
+  background: var(--paper);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+}
+.lp-close {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  width: 32px;
+  height: 32px;
+  font-size: 0.85rem;
+  color: var(--ink-400);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.lp-close:hover { background: var(--ink-100); color: var(--ink-800); }
+.lp-title { margin-bottom: var(--space-1); font-size: 1.4rem; }
+.lp-sub { margin: 0 0 var(--space-5); font-size: 0.92rem; color: var(--ink-400); }
+
+.lp-detect {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+  padding: 0.6rem 1rem;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--brand-700);
+  background: var(--brand-50);
+  border: 1px solid var(--brand-100);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.lp-detect:hover:not(:disabled) { background: var(--brand-100); }
+.lp-detect:disabled { opacity: 0.6; cursor: wait; }
+
+.lp-label { margin-bottom: var(--space-3); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-400); }
+/* Four across so seven belts fall as 4 + 3 rather than leaving one stranded. */
+.lp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-3); }
+.lp-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: 0;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.lp-tile img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius);
+  border: var(--border);
+  transition: border-color 0.15s var(--ease), transform 0.2s var(--ease);
+}
+.lp-tile:hover img { border-color: var(--brand-500); transform: translateY(-2px); }
+.lp-tile-name { font-size: 0.85rem; font-weight: 650; color: var(--ink-800); text-align: center; }
+
+.lp-skip {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-5);
+  padding: 0.6rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--ink-400);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.lp-skip:hover { color: var(--brand-700); text-decoration: underline; }
+
 @media (max-width: 960px) {
   .footer-grid { grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-width: 860px) {
-  .navbar-inner { flex-wrap: wrap; min-height: 60px; }
+  /* The row still wraps, because the open menu drops onto its own line. The
+     tighter gap is what keeps the brand, the belt picker and Menu together on
+     the first line: at the desktop gap they needed 423px of a 342px row, so
+     Menu wrapped and sat alone under the logo. */
+  /* Shorter bar here, so everything that sticks below it follows. */
+  :root { --navbar-h: 61px; }
+  .navbar-inner { flex-wrap: wrap; gap: var(--space-3); min-height: 60px; }
   .navbar-toggle { display: inline-flex; }
   .navbar-menu { display: none; flex-direction: column; align-items: flex-start; width: 100%; padding-bottom: var(--space-4); }
   .navbar-menu.open { display: flex; }
@@ -97,4 +254,11 @@
 
 @media (max-width: 560px) {
   .footer-grid { grid-template-columns: 1fr; gap: var(--space-5); }
+}
+
+@media (max-width: 480px) {
+  /* Below this the wordmark is what tips the first row over. The mark alone
+     still identifies the site, and the belt picker has to stay visible. */
+  .navbar-wordmark { display: none; }
+  .navbar-loc-text { max-width: 92px; }
 }

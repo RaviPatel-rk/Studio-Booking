@@ -12,6 +12,7 @@ import { DISTRICTS, PAGE_SIZE, SHOOT_TYPES, SPACE_TYPES } from '@/shared/constan
 import { useClickOutside } from '@/shared/hooks/useClickOutside';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { useFetch } from '@/shared/hooks/useFetch';
+import { useSeo } from '@/shared/hooks/useSeo';
 import { publicStudioApi } from '../api/publicStudioApi';
 import StudioCard from '../components/StudioCard';
 import { useCatalog } from '../hooks/useCatalog';
@@ -98,6 +99,21 @@ export default function StudioSearchPage() {
         : `${cities.length} locations`;
 
   const hasFilters = cities.length > 0 || shoot || space || amenityIds.length > 0 || Object.values(filters).some((value) => value && value !== 'newest');
+
+  // A filtered search is a landing page in its own right, so the title and
+  // description describe the filter rather than repeating a generic one.
+  const shootLabel = SHOOT_TYPES.find((type) => type.value === shoot)?.label;
+  const placeLabel = cities.length === 1 ? DISTRICTS.find((d) => d.value === cities[0])?.label : null;
+  const seoTitle = [shootLabel ? `${shootLabel} locations` : 'Shoot locations and studios', placeLabel ? `in ${placeLabel}` : 'across the Mumbai region']
+    .filter(Boolean)
+    .join(' ');
+
+  useSeo({
+    title: seoTitle,
+    description: `Compare ${shootLabel ? `${shootLabel.toLowerCase()} ` : ''}studios and shoot locations${
+      placeLabel ? ` in ${placeLabel}` : ' across Mumbai, Thane, Navi Mumbai, Panvel, Lonavala, Karjat and Alibaug'
+    }. Hourly rates, real availability and instant booking.`,
+  });
 
   return (
     <>

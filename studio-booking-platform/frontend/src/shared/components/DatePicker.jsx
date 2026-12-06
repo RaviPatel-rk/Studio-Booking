@@ -46,6 +46,10 @@ export default function DatePicker({ value, onChange, minKey, maxMonths = 8 }) {
     const daysInMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
     // getDay() is Sunday-first; this calendar starts on Monday.
     const lead = (first.getDay() + 6) % 7;
+    // Only the rows the month actually needs. Padding every month out to six
+    // rows kept the panel one fixed height, but left a blank strip under the
+    // last week on most months. Both the five and six row heights clear the
+    // hero, so the empty row bought nothing.
     return [
       ...Array.from({ length: lead }, () => null),
       ...Array.from({ length: daysInMonth }, (_, i) => new Date(cursor.getFullYear(), cursor.getMonth(), i + 1)),
@@ -91,6 +95,7 @@ export default function DatePicker({ value, onChange, minKey, maxMonths = 8 }) {
               type="button"
               disabled={disabled}
               onClick={() => onChange(isSelected ? '' : key)}
+              title={isSelected ? 'Click again to clear this date' : undefined}
               className={[
                 'calendar-day',
                 isSelected ? 'is-selected' : '',
@@ -105,13 +110,10 @@ export default function DatePicker({ value, onChange, minKey, maxMonths = 8 }) {
         })}
       </div>
 
-      {value && (
-        <div className="calendar-foot">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange('')}>
-            Clear date
-          </button>
-        </div>
-      )}
+      {/* No "Clear date" footer. It only rendered once a date was chosen, so
+          the panel grew by 36px at the moment of the click and shoved itself
+          over the section below. Clicking the selected day clears it instead,
+          which the onChange toggle above already handles. */}
     </div>
   );
 }

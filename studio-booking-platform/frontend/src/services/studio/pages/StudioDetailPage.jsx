@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import DataState from '@/shared/components/DataState';
 import { useFetch } from '@/shared/hooks/useFetch';
+import { useSeo } from '@/shared/hooks/useSeo';
 import { DAY_NAMES, formatLocation, formatPrice, formatTime } from '@/shared/utils/format';
 import { publicStudioApi } from '../api/publicStudioApi';
 import AvailabilityPicker from '../components/AvailabilityPicker';
@@ -13,6 +14,37 @@ import ImageGallery from '../components/ImageGallery';
 export default function StudioDetailPage() {
   const { idOrSlug } = useParams();
   const { data: studio, loading, error } = useFetch(() => publicStudioApi.getStudio(idOrSlug), [idOrSlug]);
+
+  const primaryImage = studio?.images?.find((image) => image.primary)?.imageUrl || studio?.images?.[0]?.imageUrl;
+
+  useSeo({
+    title: studio ? `${studio.name}, ${studio.city}` : 'Space',
+    description: studio
+      ? `${studio.name} in ${formatLocation(studio.city, studio.state)}. ${
+          studio.hourlyPrice !== null ? `From ${formatPrice(studio.hourlyPrice)} per hour. ` : ''
+        }${(studio.description || '').slice(0, 120)}`.trim()
+      : undefined,
+    image: primaryImage,
+    jsonLd: studio
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'LocalBusiness',
+          name: studio.name,
+          description: studio.description || undefined,
+          image: primaryImage ? [primaryImage] : undefined,
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: studio.addressLine1 || undefined,
+            addressLocality: studio.city || undefined,
+            addressRegion: studio.state || undefined,
+            postalCode: studio.postalCode || undefined,
+            addressCountry: 'IN',
+          },
+          priceRange: studio.hourlyPrice !== null ? `From ₹${studio.hourlyPrice} per hour` : undefined,
+          maximumAttendeeCapacity: studio.capacity || undefined,
+        }
+      : undefined,
+  });
 
   return (
     <DataState loading={loading} error={error}>

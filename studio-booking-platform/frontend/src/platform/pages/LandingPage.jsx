@@ -1,25 +1,84 @@
 import { Link } from 'react-router-dom';
 import HeroSearch from '@/services/studio/components/HeroSearch';
+import ShootCard from '@/services/studio/components/ShootCard';
 import StudioCard from '@/services/studio/components/StudioCard';
 import { publicStudioApi } from '@/services/studio/api/publicStudioApi';
 import DataState from '@/shared/components/DataState';
 import LinkButton from '@/shared/components/LinkButton';
-import { DISTRICTS, SHOOT_TYPES, SPACE_TYPES } from '@/shared/constants';
+import { DISTRICTS, SHOOT_TYPES } from '@/shared/constants';
+import { formatPrice } from '@/shared/utils/format';
 import { useFetch } from '@/shared/hooks/useFetch';
+import { useSeo } from '@/shared/hooks/useSeo';
 
-const TICKER_ITEMS = [
-  'Mumbai · Thane · Navi Mumbai',
-  'Lonavala · Karjat · Alibaug',
-  'Transparent hourly rates',
-  'Instant slot confirmation',
-  'No brokerage, no site-visit fees',
-  'Verified listings only',
+/** Hides a tile image that has no file behind it, leaving the gradient. */
+function hideBrokenImage(event) {
+  event.currentTarget.style.display = 'none';
+}
+
+/** The three steps between opening a listing and holding a booking. */
+const FLOW = [
+  {
+    title: 'Search',
+    sub: 'Find the right space',
+    icon: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" /></>,
+  },
+  {
+    title: 'Check availability',
+    sub: 'See real time slots',
+    icon: <><rect x="3" y="5" width="18" height="16" rx="2.5" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
+  },
+  {
+    title: 'Book instantly',
+    sub: 'Confirm in minutes',
+    icon: <><rect x="2.5" y="5.5" width="19" height="13" rx="2.5" /><path d="M2.5 10h19M6 14.5h4" /></>,
+  },
 ];
 
 /** Route: / - the public front door. */
 export default function LandingPage() {
-  const { data, loading, error } = useFetch(() => publicStudioApi.search({ sort: 'newest', page: 0, size: 6 }), []);
-  const studios = data?.content ?? [];
+  // One call covers both the stat strip and the listing rail.
+  const { data, loading, error } = useFetch(() => publicStudioApi.search({ sort: 'newest', page: 0, size: 50 }), []);
+  const all = data?.content ?? [];
+  const studios = all.slice(0, 4);
+  const belts = new Set(all.map((s) => s.city).filter(Boolean)).size;
+
+  // The cheapest hour anyone can actually book right now, read off the listings
+  // rather than written into the page, so it cannot drift away from the truth
+  // as hosts change their rates. Zero and missing prices are dropped: a listing
+  // with no rate set would otherwise report the floor as free.
+  const rates = all.map((studio) => studio.hourlyPrice).filter((rate) => Number(rate) > 0);
+  const lowestRate = rates.length > 0 ? Math.min(...rates) : null;
+  // Distinct categories across the live listings, which is the number of kinds
+  // of work the catalogue can actually take today. Counting SHOOT_TYPES instead
+  // would always say twelve, including the ones nothing is listed under.
+  const shootTypes = new Set(all.flatMap((studio) => studio.categories ?? [])).size;
+
+  // Per-district counts for the location tiles, but only when this one page of
+  // results is the whole catalogue. Past that the numbers would be a count of
+  // the first 50 rows rather than of the belt, which is worse than no number.
+  const countsAreComplete = Boolean(data) && (data.totalElements ?? all.length) <= all.length;
+  const spacesPerCity = all.reduce((acc, studio) => {
+    if (studio.city) acc[studio.city] = (acc[studio.city] || 0) + 1;
+    return acc;
+  }, {});
+
+  useSeo({
+    title: 'Shoot locations and studios in Mumbai, Lonavala, Karjat and Alibaug',
+    description:
+      'Book film, photo, podcast and music studios plus real shoot locations across Mumbai, Thane, Navi Mumbai, Panvel, Lonavala, Karjat and Alibaug. Hourly rates shown upfront, slot held while you pay.',
+    image: '/img/hero-studio.jpg',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'Studio Booking',
+      description: 'Shoot locations and studios across the Mumbai region, bookable by the hour.',
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${window.location.origin}/studios?q={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
+    },
+  });
 
   return (
     <>
@@ -27,45 +86,62 @@ export default function LandingPage() {
       <section className="hero full-bleed">
         <div className="hero-media" />
         <div className="container hero-inner">
-          <span className="hero-eyebrow">
-            <span className="dot" />
-            Now live across Mumbai &amp; the shoot belt
-          </span>
+          <span className="hero-rule" aria-hidden="true" />
 
           <h1 className="hero-title display">
             Find the room before you find the <em>crew.</em>
           </h1>
           <p className="hero-sub">
-            Studios, bungalows, cafes and warehouses that are actually free on your shoot date, with the hourly rate
-            on screen before you call anyone.
+            Studios, bungalows, cafes and warehouses across Mumbai, booked by the hour.
           </p>
 
           <HeroSearch />
+        </div>
 
-          <div className="trust-strip">
-            <span className="trust-item">
-              <span className="trust-tick">✓</span> Rates shown upfront
-            </span>
-            <span className="trust-item">
-              <span className="trust-tick">✓</span> Slot held while you pay
-            </span>
-            <span className="trust-item">
-              <span className="trust-tick">✓</span> Owner-verified listings
-            </span>
+        {/* The page colour sweeps back in across the foot of the hero and
+            carries the two live counts. The hero's bottom padding is sized to
+            clear the tallest open panel plus this block and its wave, so a
+            dropdown never lands on it. The other two counts moved out: four of
+            them under the bar was the row that kept colliding with the panels. */}
+        <div className="hero-cut">
+          {/* The photo and the page meet on this. Stretched to the width, so
+              the curve stays long and shallow at every size. */}
+          <svg className="hero-wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <path d="M0,24 C 300,-16 520,2 840,54 C 1090,92 1272,114 1440,106 L1440,120 L0,120 Z" />
+          </svg>
+          {/* Four facts, spread the width of the band. Every one of them is
+              read off the listings rather than written here, so none of them
+              can go stale, and none of them is a claim the page cannot back.
+              The price and the shoot-type count are held back until the fetch
+              lands: a floor of zero or a count of none, shown for a moment and
+              then corrected, is worse than a dash. */}
+          <div className="hero-cut-inner page-inset">
+            <div className="hero-stat">
+              <span className="hero-stat-value">{loading ? '...' : all.length}</span>
+              <span className="hero-stat-label">{all.length === 1 ? 'space live' : 'spaces live'}</span>
+            </div>
+            <div className="hero-stats-rule" />
+            <div className="hero-stat">
+              <span className="hero-stat-value">{loading ? '...' : belts || DISTRICTS.length}</span>
+              {/* "localities", not "shoot belts": the belt wording is trade
+                  shorthand that reads as jargon outside production. */}
+              <span className="hero-stat-label">localities covered</span>
+            </div>
+            <div className="hero-stats-rule" />
+            <div className="hero-stat">
+              <span className="hero-stat-value">
+                {loading || lowestRate === null ? '...' : formatPrice(lowestRate).replace('.00', '')}
+              </span>
+              <span className="hero-stat-label">lowest hourly rate</span>
+            </div>
+            <div className="hero-stats-rule" />
+            <div className="hero-stat">
+              <span className="hero-stat-value">{loading || shootTypes === 0 ? '...' : shootTypes}</span>
+              <span className="hero-stat-label">{shootTypes === 1 ? 'shoot type covered' : 'shoot types covered'}</span>
+            </div>
           </div>
         </div>
       </section>
-
-      {/* Credential ticker ------------------------------------------------ */}
-      <div className="ticker full-bleed" aria-hidden="true">
-        <div className="ticker-track">
-          {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, index) => (
-            <span className="ticker-item" key={`${item}-${index}`}>
-              {item}
-            </span>
-          ))}
-        </div>
-      </div>
 
       {/* Shoot types (lead section: most people arrive knowing the job) ----- */}
       <section className="section">
@@ -75,19 +151,13 @@ export default function LandingPage() {
             <p>Spaces already set up for the kind of work you do.</p>
           </div>
           <Link to="/studios" className="section-link">
-            See all spaces →
+            See all categories →
           </Link>
         </div>
 
         <div className="shoot-grid">
           {SHOOT_TYPES.map((type) => (
-            <Link key={type.value} to={`/studios?shoot=${type.value}`} className="shoot-card">
-              <img src={type.image} alt="" loading="lazy" />
-              <div className="shoot-card-body">
-                <div className="shoot-card-name">{type.label}</div>
-                <div className="shoot-card-sub">{type.blurb}</div>
-              </div>
-            </Link>
+            <ShootCard key={type.value} type={type} />
           ))}
         </div>
       </section>
@@ -96,11 +166,11 @@ export default function LandingPage() {
       <section className="section">
         <div className="section-head">
           <div>
-            <h2>Prime locations</h2>
-            <p>The belts most Mumbai productions shoot in. Pick more than one if your recce is still open.</p>
+            <h2>Popular locations</h2>
+            <p>The belts most Mumbai productions shoot in.</p>
           </div>
           <Link to="/studios" className="section-link">
-            See all spaces →
+            View all locations →
           </Link>
         </div>
 
@@ -110,14 +180,27 @@ export default function LandingPage() {
               key={district.value}
               to={`/studios?cities=${encodeURIComponent(district.value)}`}
               className="tile"
-              style={{
-                backgroundImage: `linear-gradient(${146 + index * 9}deg, var(--brand-${index % 2 ? '700' : '800'}) 0%, var(--brand-950) 100%)`,
-              }}
+              style={{ backgroundImage: `linear-gradient(${146 + index * 9}deg, var(--brand-800) 0%, var(--brand-950) 100%)` }}
             >
+              <img src={district.image} alt={`${district.label} shoot locations`} loading="lazy" onError={hideBrokenImage} />
               {index < 2 && <span className="tile-flag">Most booked</span>}
               <div className="tile-body">
-                <div className="tile-name">{district.label}</div>
+                <div className="tile-name">
+                  <svg className="tile-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" />
+                    <circle cx="12" cy="10" r="2.5" />
+                  </svg>
+                  {district.label}
+                </div>
                 <div className="tile-meta">{district.blurb}</div>
+                {/* Only shown when the count is real and non-zero. A belt with
+                    nothing listed yet simply says nothing rather than
+                    advertising "0 spaces". */}
+                {countsAreComplete && spacesPerCity[district.value] > 0 && (
+                  <div className="tile-count">
+                    {spacesPerCity[district.value]} {spacesPerCity[district.value] === 1 ? 'space' : 'spaces'} listed
+                  </div>
+                )}
               </div>
               <span className="tile-arrow" aria-hidden="true">
                 →
@@ -127,36 +210,15 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Space type split -------------------------------------------------- */}
-      <section className="section">
-        <div className="section-head">
-          <div>
-            <h2>Studios and live locations</h2>
-            <p>A fixed setup you walk into, or a real place you dress up. Both bookable by the hour.</p>
-          </div>
-        </div>
-        <div className="shoot-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
-          {SPACE_TYPES.map((type) => (
-            <Link key={type.value} to={`/studios?space=${type.value}`} className="shoot-card" style={{ aspectRatio: '21 / 9' }}>
-              <img src={type.image} alt="" loading="lazy" />
-              <div className="shoot-card-body">
-                <div className="shoot-card-name">{type.label}</div>
-                <div className="shoot-card-sub">{type.blurb}</div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
       {/* Live listings ------------------------------------------------------ */}
       <section className="section">
         <div className="section-head">
           <div>
-            <h2>Newly listed</h2>
-            <p>The latest spaces approved on the platform.</p>
+            <h2>Featured studios</h2>
+            <p>Handpicked spaces for your next shoot.</p>
           </div>
           <Link to="/studios" className="section-link">
-            Browse everything →
+            View all studios →
           </Link>
         </div>
 
@@ -170,7 +232,7 @@ export default function LandingPage() {
               </LinkButton>
             </div>
           ) : (
-            <div className="studio-grid">
+            <div className="studio-grid studio-grid-rail">
               {studios.map((studio) => (
                 <StudioCard key={studio.id} studio={studio} />
               ))}
@@ -179,68 +241,40 @@ export default function LandingPage() {
         </DataState>
       </section>
 
-      {/* How it works -------------------------------------------------------- */}
+      {/* How it works, as one band rather than a section of its own --------- */}
       <section className="section">
-        <div className="section-head">
-          <div>
-            <h2>Booked in three clicks</h2>
-            <p>No enquiry forms, no waiting two days for a quote.</p>
+        <div className="flow-band">
+          <div className="flow-intro">
+            <h3>From discovery to booking</h3>
+            <p>Find. Compare. Book. Shoot.</p>
           </div>
-        </div>
-        <div className="steps">
-          <div className="step">
-            <div className="step-num" />
-            <h3>Pick your slot</h3>
-            <p>Open a space, choose the date and how long you need. Only free slots are shown, priced to the minute.</p>
-          </div>
-          <div className="step">
-            <div className="step-num" />
-            <h3>We hold it for you</h3>
-            <p>The slot is locked the moment you choose it, so nobody books it while you are paying.</p>
-          </div>
-          <div className="step">
-            <div className="step-num" />
-            <h3>Pay and shoot</h3>
-            <p>Confirm payment and the booking is done. Call sheet details reach the owner straight away.</p>
+
+          <ol className="flow-steps">
+            {FLOW.map((step, index) => (
+              <li key={step.title} className="flow-step">
+                {index > 0 && (
+                  <span className="flow-arrow" aria-hidden="true">
+                    ›
+                  </span>
+                )}
+                <span className="flow-step-main">
+                  <svg className="flow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    {step.icon}
+                  </svg>
+                  <span className="flow-step-title">{step.title}</span>
+                  <span className="flow-step-sub">{step.sub}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+
+          <div className="flow-cta">
+            <LinkButton to="/list-your-studio">List your space →</LinkButton>
+            <p>Turn your studio into income</p>
           </div>
         </div>
       </section>
 
-      {/* Owner CTA ----------------------------------------------------------- */}
-      <section className="section">
-        <div className="cta-band">
-          <div>
-            <h2>Own a space that shoots well?</h2>
-            <p>
-              List it free, set your own hourly rate and block the dates you need. You stay in control of who shoots
-              and when.
-            </p>
-            <div className="row mt-5">
-              <LinkButton to="/list-your-studio" size="lg">
-                List your space
-              </LinkButton>
-            </div>
-          </div>
-          <div className="cta-stats">
-            <div className="cta-stat">
-              <div className="cta-stat-value">Free</div>
-              <div className="cta-stat-label">To list, always</div>
-            </div>
-            <div className="cta-stat">
-              <div className="cta-stat-value">5 min</div>
-              <div className="cta-stat-label">To publish a space</div>
-            </div>
-            <div className="cta-stat">
-              <div className="cta-stat-value">Hourly</div>
-              <div className="cta-stat-label">Your rate, your rules</div>
-            </div>
-            <div className="cta-stat">
-              <div className="cta-stat-value">You</div>
-              <div className="cta-stat-label">Approve every booking window</div>
-            </div>
-          </div>
-        </div>
-      </section>
     </>
   );
 }

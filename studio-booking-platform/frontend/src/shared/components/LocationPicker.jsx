@@ -9,7 +9,6 @@ import { DISTRICTS, nearestDistrict } from '@/shared/constants';
  * stores no coordinates, so true distance ranking needs a backend change.
  */
 export default function LocationPicker({ selected, onToggle, onClear, onDone }) {
-  const [query, setQuery] = useState('');
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState('');
 
@@ -26,7 +25,6 @@ export default function LocationPicker({ selected, onToggle, onClear, onDone }) 
         setLocating(false);
         if (!nearest) return;
         if (!selected.includes(nearest.value)) onToggle(nearest.value);
-        setQuery('');
       },
       () => {
         setLocating(false);
@@ -36,23 +34,21 @@ export default function LocationPicker({ selected, onToggle, onClear, onDone }) 
     );
   }
 
-  const shown = DISTRICTS.filter(
-    (district) =>
-      !query ||
-      district.label.toLowerCase().includes(query.toLowerCase()) ||
-      district.blurb.toLowerCase().includes(query.toLowerCase()),
-  );
-
+  // No search box: there are only seven belts, and the panel has to stay short
+  // enough to sit inside the hero rather than spilling onto the page below.
+  //
+  // Photo tiles, not plain chips. A row of text pills carried no sense of what
+  // Karjat or Alibaug actually look like, which is most of what someone is
+  // choosing between. The blurb stays on `title` rather than going under the
+  // name: at the width a tile gets here every one of them truncated to
+  // "Andheri, Goregaon...", and the full text is already on the Prime
+  // locations cards further down the page.
+  //
+  // Mumbai spans two columns so the seven belts fill two rows of four exactly,
+  // with no ragged hole in the last row, and it reads as the lead belt that it
+  // is. Same trick as the district tiles on the landing page.
   return (
     <div className="locate">
-      <input
-        className="input locate-search"
-        placeholder="Search a belt or neighbourhood"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        aria-label="Search locations"
-      />
-
       <button type="button" className="locate-me" onClick={useMyLocation} disabled={locating}>
         <span className="locate-me-icon" aria-hidden="true">
           ◎
@@ -61,36 +57,54 @@ export default function LocationPicker({ selected, onToggle, onClear, onDone }) 
       </button>
       {locateError && <p className="locate-error">{locateError}</p>}
 
-      <div className="locate-title">Shoot belts</div>
-      <div className="locate-grid">
-        {shown.map((district) => {
+      <div className="locate-head">
+        <span className="locate-title">Shoot belts</span>
+        {selected.length > 0 && (
+          <button type="button" className="locate-clear" onClick={onClear}>
+            Clear {selected.length}
+          </button>
+        )}
+      </div>
+
+      <div className="locate-tiles">
+        {DISTRICTS.map((district) => {
           const active = selected.includes(district.value);
           return (
             <button
               key={district.value}
               type="button"
-              className={active ? 'locate-tile is-active' : 'locate-tile'}
+              aria-pressed={active}
+              title={district.blurb}
+              className={active ? 'loc-tile is-active' : 'loc-tile'}
               onClick={() => onToggle(district.value)}
             >
-              <span className="locate-tile-name">{district.label}</span>
-              <span className="locate-tile-sub">{district.blurb}</span>
+              {district.image && (
+                // Dropped from the DOM if the file is missing rather than left
+                // as a broken image: the tile's own green then shows through
+                // and the name stays readable.
+                <img
+                  src={district.image}
+                  alt=""
+                  loading="lazy"
+                  onError={(event) => event.currentTarget.remove()}
+                />
+              )}
+              <span className="loc-tile-name">{district.label}</span>
               {active && (
-                <span className="locate-tick" aria-hidden="true">
+                <span className="loc-tile-tick" aria-hidden="true">
                   ✓
                 </span>
               )}
             </button>
           );
         })}
-        {shown.length === 0 && <p className="text-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>Nothing matches that.</p>}
       </div>
 
-      <div className="picker-foot">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onClear}>
-          Clear
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onDone}>
-          Done
+      {/* Desktop closes on click-outside, so this only shows in the mobile
+          bottom sheet, where there is nothing obvious to click past. */}
+      <div className="locate-foot">
+        <button type="button" className="btn btn-primary btn-sm btn-block" onClick={onDone}>
+          Show spaces
         </button>
       </div>
     </div>
