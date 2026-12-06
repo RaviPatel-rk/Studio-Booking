@@ -27,6 +27,12 @@ export function formatDateTime(isoString, timeZone) {
   return new Date(isoString).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone });
 }
 
+/** Just the clock time, in the given timezone: "2:00 pm". Matches formatDateTime's 12-hour style. */
+export function formatClockTime(isoString, timeZone) {
+  if (!isoString) return '';
+  return new Date(isoString).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone });
+}
+
 /** Joins the parts that exist: formatLocation('Noida', null, 'UP') gives "Noida, UP". */
 export function formatLocation(...parts) {
   return parts.filter(Boolean).join(', ');

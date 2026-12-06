@@ -387,6 +387,22 @@ select.input { cursor: pointer; }
 .table tbody tr:hover td { background: var(--brand-50); }
 .table-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
+/* Owner bookings table ------------------------------------------------------- */
+.booking-studio { display: block; font-weight: 650; color: var(--ink-900); }
+.booking-ref { font-size: 0.78rem; color: var(--ink-400); }
+.booking-till { display: block; font-size: 0.8rem; color: var(--ink-400); }
+.booking-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
+/* The row the notification bell pointed at. A brief gold wash that settles to a
+   quiet left border, so the owner's eye lands on it without it staying loud. */
+.table tbody tr.row-focus td { background: var(--brand-50); box-shadow: inset 3px 0 0 var(--gold-500); animation: row-focus 2.2s var(--ease); }
+@keyframes row-focus {
+  0%, 30% { background: #fbf2d6; }
+  100% { background: var(--brand-50); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .table tbody tr.row-focus td { animation: none; }
+}
+
 /* 9. Helpers --------------------------------------------------------------- */
 /* Fluid gutter: 24px on a phone, opening to 40px on a wide desktop so the
    content does not sit hard against the viewport edge on large screens. */
