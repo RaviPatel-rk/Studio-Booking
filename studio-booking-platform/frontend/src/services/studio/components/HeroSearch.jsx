@@ -88,6 +88,52 @@ export default function HeroSearch() {
 
   const close = useCallback(() => setOpen(null), []);
   const barRef = useClickOutside(open !== null, close);
+
+  /*
+   * Docking: once the bar has scrolled up under the navbar it is re-pinned
+   * there, shorter, so the main thing people came to do stays reachable down
+   * the page.
+   *
+   * A sentinel plus IntersectionObserver rather than a scroll listener, so the
+   * browser does the work off the main thread and nothing runs per frame. The
+   * sentinel sits where the bar does; the top margin is pulled in by the
+   * navbar's height so the swap happens as the bar meets it rather than as it
+   * leaves the screen entirely.
+   *
+   * Only above 920px. Below that the bar is a 2x2 grid, and pinning something
+   * that tall would cost most of a phone's screen.
+   */
+  const dockRef = useRef(null);
+  const [docked, setDocked] = useState(false);
+  const [restHeight, setRestHeight] = useState(0);
+
+  useEffect(() => {
+    const sentinel = dockRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return undefined;
+
+    const wide = window.matchMedia('(min-width: 921px)');
+    const navbar = Number.parseInt(getComputedStyle(document.documentElement).getPropertyValue('--navbar-h'), 10) || 71;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!wide.matches) return setDocked(false);
+        // Remember how tall the bar sits at rest, so the spacer that replaces
+        // it is exactly its size and the hero does not jump on the swap.
+        const bar = barRef.current;
+        if (bar && !docked) setRestHeight(bar.offsetHeight);
+        setDocked(!entry.isIntersecting);
+      },
+      { rootMargin: `-${navbar + 10}px 0px 0px 0px`, threshold: 0 },
+    );
+    observer.observe(sentinel);
+
+    const undock = () => { if (!wide.matches) setDocked(false); };
+    wide.addEventListener('change', undock);
+    return () => {
+      observer.disconnect();
+      wide.removeEventListener('change', undock);
+    };
+  }, [barRef, docked]);
   const popRef = useRef(null);
   const [popLeft, setPopLeft] = useState(null);
   const [caret, setCaret] = useState(null);
@@ -155,6 +201,7 @@ export default function HeroSearch() {
   }
 
   const shootLabel = SHOOT_TYPES.find((type) => type.value === shoot)?.label ?? '';
+  const barClass = ['sb', open && 'is-active', docked && 'is-docked'].filter(Boolean).join(' ');
 
   return (
     <>
@@ -162,7 +209,13 @@ export default function HeroSearch() {
           as deliberate instead of sitting messily on top of the content. */}
       {open && <div className="sb-scrim" onClick={close} aria-hidden="true" />}
 
-      <form className={open ? 'sb is-active' : 'sb'} ref={barRef} onSubmit={submit}>
+      {/* Holds the bar's place in the hero while it is pinned to the navbar. */}
+      <div
+        className="sb-dock"
+        ref={dockRef}
+        style={docked && restHeight ? { height: restHeight } : undefined}
+      >
+        <form className={barClass} ref={barRef} onSubmit={submit}>
         <Segment
           id="shoot"
           label="What are you shooting?"
@@ -298,7 +351,8 @@ export default function HeroSearch() {
             )}
           </div>
         )}
-      </form>
+        </form>
+      </div>
     </>
   );
 }

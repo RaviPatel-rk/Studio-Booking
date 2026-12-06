@@ -9,6 +9,12 @@
 .hero {
   position: relative;
   isolation: isolate;
+  /* Above the sections below it, under the navbar at 50. `isolation` traps
+     everything in here in the hero's own stacking context, so without a level
+     of its own the docked search bar, fixed to the top of the window, painted
+     behind the cards it was floating over. The hero's box does not overlap
+     anything below it, so this changes nothing else. */
+  z-index: 40;
   /* Pulls up through the padding PublicLayout's .container adds, so the hero
      sits flush under the navbar. */
   margin-top: calc(var(--space-6) * -1);
@@ -554,6 +560,57 @@
 /* No .calendar-foot: a "Clear date" row that appeared only once a date was
    chosen grew the panel by 36px on the click, pushing it over the band below.
    Clicking the selected day clears it instead. */
+
+/* The docked search bar ------------------------------------------------------
+   Once the bar meets the navbar it pins there, shorter: the field labels and
+   their gold rules go, which takes it from ~82px to ~54px, and it narrows to
+   the width it actually needs rather than the full hero. The wrapper holds its
+   place in the hero so nothing jumps on the swap. */
+.sb-dock { position: relative; }
+
+.sb.is-docked {
+  position: fixed;
+  /* Flush under the navbar, edge to edge, so the two read as one header. A
+     centred floating card with a drop shadow was the first attempt and it
+     looked like a tooltip that had got stuck: it hung in the middle of the
+     page cutting the cards behind it in half, belonging to neither. */
+  top: var(--navbar-h);
+  left: 0;
+  right: 0;
+  width: auto;
+  max-width: none;
+  /* Over the page but under the navbar, which owns the top of the screen. */
+  z-index: 55;
+  /* The fields keep their own width and the row centres, rather than four
+     fields stretching across a 1900px monitor. */
+  grid-template-columns: repeat(4, minmax(0, 196px)) auto;
+  justify-content: center;
+  padding: 8px var(--gutter);
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: saturate(140%) blur(10px);
+  border-bottom: var(--border);
+  box-shadow: 0 8px 20px rgba(4, 37, 26, 0.07);
+  animation: sb-dock-in 0.18s var(--ease);
+}
+@keyframes sb-dock-in {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb.is-docked { animation: none; }
+}
+/* The height comes from the two min-heights, not from the padding, so both
+   have to come down or hiding the labels buys only a few pixels. */
+.sb.is-docked .sb-seg-label { display: none; }
+.sb.is-docked .sb-seg-btn { min-height: 40px; padding: 0.3rem 0.85rem; }
+.sb.is-docked .sb-submit { min-height: 40px; padding: 0 1.2rem; }
+.sb.is-docked .sb-seg-icon { width: 17px; height: 17px; }
+/* The short wording, the same pair the narrow layout uses. Without the labels
+   above them the long placeholders ran past their fields and every one of the
+   four ended in an ellipsis. */
+.sb.is-docked .sb-seg-ph-full { display: none; }
+.sb.is-docked .sb-seg-ph-short { display: inline; }
 
 /* Location picker ----------------------------------------------------------- */
 .locate { width: 600px; max-width: 100%; padding: var(--space-2); }
