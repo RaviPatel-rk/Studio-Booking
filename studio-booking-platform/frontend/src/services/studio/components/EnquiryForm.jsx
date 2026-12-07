@@ -17,7 +17,11 @@ export default function EnquiryForm({ type, addOns = [], studioId = null, compac
   const { user } = useAuth();
   const isLiveLocation = type === ENQUIRY_TYPE.LIVE_LOCATION;
 
+<<<<<<< HEAD
   const initialValues = () => ({
+=======
+  const [values, setValues] = useState({
+>>>>>>> 8d613d2bb8cbf9d712839786d96c04389e5bae37
     contactName: user?.name || '',
     contactPhone: user?.phone || '',
     contactEmail: user?.email || '',
@@ -28,8 +32,11 @@ export default function EnquiryForm({ type, addOns = [], studioId = null, compac
     budget: '',
     message: '',
   });
+<<<<<<< HEAD
 
   const [values, setValues] = useState(initialValues);
+=======
+>>>>>>> 8d613d2bb8cbf9d712839786d96c04389e5bae37
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -39,12 +46,15 @@ export default function EnquiryForm({ type, addOns = [], studioId = null, compac
     setValues((current) => ({ ...current, [name]: value }));
   }
 
+<<<<<<< HEAD
   function reset() {
     setValues(initialValues());
     setError('');
     setDone(false);
   }
 
+=======
+>>>>>>> 8d613d2bb8cbf9d712839786d96c04389e5bae37
   async function submit(event) {
     event.preventDefault();
     setError('');
@@ -82,11 +92,17 @@ export default function EnquiryForm({ type, addOns = [], studioId = null, compac
       <div className="enquiry-done">
         <h3>Thanks, we have your request</h3>
         <p className="text-muted">
+<<<<<<< HEAD
           Our team will call you on {values.contactPhone} to work out the details.
         </p>
         <Button variant="outline" size="sm" onClick={reset}>
           Send another request
         </Button>
+=======
+          Our team will call you on {values.contactPhone} to work out the details. You can send another request any
+          time.
+        </p>
+>>>>>>> 8d613d2bb8cbf9d712839786d96c04389e5bae37
       </div>
     );
   }
@@ -118,7 +134,10 @@ export default function EnquiryForm({ type, addOns = [], studioId = null, compac
           value={values.contactName}
           onChange={change}
           required
+<<<<<<< HEAD
           maxLength={150}
+=======
+>>>>>>> 8d613d2bb8cbf9d712839786d96c04389e5bae37
           autoComplete="name"
         />
         <FormField
@@ -128,7 +147,10 @@ export default function EnquiryForm({ type, addOns = [], studioId = null, compac
           value={values.contactPhone}
           onChange={change}
           required
+<<<<<<< HEAD
           maxLength={20}
+=======
+>>>>>>> 8d613d2bb8cbf9d712839786d96c04389e5bae37
           placeholder="10-digit mobile"
           autoComplete="tel"
         />
@@ -138,7 +160,10 @@ export default function EnquiryForm({ type, addOns = [], studioId = null, compac
           type="email"
           value={values.contactEmail}
           onChange={change}
+<<<<<<< HEAD
           maxLength={200}
+=======
+>>>>>>> 8d613d2bb8cbf9d712839786d96c04389e5bae37
           autoComplete="email"
         />
         {isLiveLocation ? (
@@ -150,6 +175,7 @@ export default function EnquiryForm({ type, addOns = [], studioId = null, compac
             options={LIVE_LOCATION_TYPES.map((label) => ({ value: label, label }))}
           />
         ) : (
+<<<<<<< HEAD
           <FormField label="City / area" name="city" value={values.city} onChange={change} maxLength={120} placeholder="Where is the shoot?" />
         )}
         {isLiveLocation && (
@@ -158,6 +184,16 @@ export default function EnquiryForm({ type, addOns = [], studioId = null, compac
         <FormField label="From" name="startDate" type="date" value={values.startDate} onChange={change} />
         <FormField label="To" name="endDate" type="date" value={values.endDate} onChange={change} />
         <FormField label="Budget (optional)" name="budget" value={values.budget} onChange={change} maxLength={80} placeholder="e.g. ₹50,000" />
+=======
+          <FormField label="City / area" name="city" value={values.city} onChange={change} placeholder="Where is the shoot?" />
+        )}
+        {isLiveLocation && (
+          <FormField label="City / area" name="city" value={values.city} onChange={change} placeholder="Where do you need it?" />
+        )}
+        <FormField label="From" name="startDate" type="date" value={values.startDate} onChange={change} />
+        <FormField label="To" name="endDate" type="date" value={values.endDate} onChange={change} />
+        <FormField label="Budget (optional)" name="budget" value={values.budget} onChange={change} placeholder="e.g. ₹50,000" />
+>>>>>>> 8d613d2bb8cbf9d712839786d96c04389e5bae37
       </div>
 
       <FormField
@@ -165,7 +201,10 @@ export default function EnquiryForm({ type, addOns = [], studioId = null, compac
         name="message"
         as="textarea"
         rows={3}
+<<<<<<< HEAD
         maxLength={2000}
+=======
+>>>>>>> 8d613d2bb8cbf9d712839786d96c04389e5bae37
         value={values.message}
         onChange={change}
         placeholder={
