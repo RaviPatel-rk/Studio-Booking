@@ -6,6 +6,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import lombok.extern.slf4j.Slf4j;
+
 import com.studiobooking.studio.dto.ImageRequest;
 import com.studiobooking.studio.dto.PageResponse;
 import com.studiobooking.studio.dto.StudioRequest;
@@ -34,6 +36,7 @@ import org.springframework.web.multipart.MultipartFile;
  * Everything an owner does with their own studios. A studio that belongs to someone else is reported as
  * "not found", so owners cannot probe for ids.
  */
+@Slf4j
 @Service
 public class OwnerStudioService {
 
@@ -55,11 +58,14 @@ public class OwnerStudioService {
     /** New studios start as DRAFT and PENDING approval. The slug is fixed here and never changes with the name. */
     @Transactional
     public StudioResponse create(Long ownerId, StudioRequest request) {
+        log.info("OwnerStudioService: creating studio - ownerId={}, name='{}'", ownerId, request.name());
         Studio studio = new Studio();
         studio.setOwnerId(ownerId);
         studio.setSlug(Slugs.withSuffix(request.name()));
         apply(studio, request);
-        return StudioResponse.from(studioRepository.saveAndFlush(studio));
+        Studio saved = studioRepository.saveAndFlush(studio);
+        log.info("OwnerStudioService: studio created successfully - studioId={}, slug='{}'", saved.getId(), saved.getSlug());
+        return StudioResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
@@ -77,20 +83,25 @@ public class OwnerStudioService {
     /** Replaces every editable field. Approval status is not touched. */
     @Transactional
     public StudioResponse update(Long ownerId, Long studioId, StudioRequest request) {
+        log.info("OwnerStudioService: updating studio - ownerId={}, studioId={}", ownerId, studioId);
         Studio studio = findOwned(ownerId, studioId);
         apply(studio, request);
         studioRepository.flush();
+        log.info("OwnerStudioService: studio updated successfully - studioId={}", studioId);
         return StudioResponse.from(studio);
     }
 
     /** Only drafts can be deleted. A studio that was ever published is deactivated instead. */
     @Transactional
     public void delete(Long ownerId, Long studioId) {
+        log.info("OwnerStudioService: delete requested - ownerId={}, studioId={}", ownerId, studioId);
         Studio studio = findOwned(ownerId, studioId);
         if (studio.getStatus() != StudioStatus.DRAFT) {
+            log.warn("OwnerStudioService: delete failed - studioId={} is not in DRAFT status", studioId);
             throw new ApiException(HttpStatus.CONFLICT, "Only draft studios can be deleted; deactivate it instead");
         }
         studioRepository.delete(studio);
+        log.info("OwnerStudioService: studio deleted successfully - studioId={}", studioId);
     }
 
     /**
@@ -99,14 +110,17 @@ public class OwnerStudioService {
      */
     @Transactional
     public StudioResponse updateStatus(Long ownerId, Long studioId, StudioStatus status) {
+        log.info("OwnerStudioService: updating status - ownerId={}, studioId={}, status={}", ownerId, studioId, status);
         if (status == StudioStatus.DRAFT) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Status can only be set to ACTIVE or INACTIVE");
         }
         Studio studio = findOwned(ownerId, studioId);
         if (status == StudioStatus.ACTIVE && studio.getApprovalStatus() == ApprovalStatus.REJECTED) {
+            log.info("OwnerStudioService: republishing rejected studio, resetting approval status to PENDING for studioId={}", studioId);
             studio.setApprovalStatus(ApprovalStatus.PENDING);
         }
         studio.setStatus(status);
+        log.info("OwnerStudioService: status updated successfully - studioId={}, status={}", studioId, status);
         return StudioResponse.from(studio);
     }
 
@@ -132,6 +146,8 @@ public class OwnerStudioService {
     /** Uploads one or more binary image files and stores them as BLOBs in the database. */
     @Transactional
     public StudioResponse uploadImages(Long ownerId, Long studioId, List<MultipartFile> files, boolean primary) {
+        log.info("OwnerStudioService: uploadImages initiated - ownerId={}, studioId={}, count={}",
+                ownerId, studioId, files != null ? files.size() : 0);
         if (files == null || files.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "No files uploaded");
         }
@@ -176,7 +192,9 @@ public class OwnerStudioService {
             }
         }
 
-        return StudioResponse.from(studioRepository.saveAndFlush(studio));
+        Studio saved = studioRepository.saveAndFlush(studio);
+        log.info("OwnerStudioService: images uploaded successfully - studioId={}", studioId);
+        return StudioResponse.from(saved);
     }
 
     /** Sets an existing image as primary. */

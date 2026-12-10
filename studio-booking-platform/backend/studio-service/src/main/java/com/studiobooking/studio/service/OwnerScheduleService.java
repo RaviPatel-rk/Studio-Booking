@@ -8,6 +8,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
+import lombok.extern.slf4j.Slf4j;
+
 import com.studiobooking.studio.dto.AvailabilityRuleDto;
 import com.studiobooking.studio.dto.BlockedSlotRequest;
 import com.studiobooking.studio.dto.BlockedSlotResponse;
@@ -33,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
  * What an owner sets up so customers can book: booking settings, weekly opening hours, blocked periods and
  * prices. A studio that belongs to someone else is reported as "not found", like in OwnerStudioService.
  */
+@Slf4j
 @Service
 public class OwnerScheduleService {
 
@@ -61,6 +64,7 @@ public class OwnerScheduleService {
     /** The shortest booking must be a whole number of slots, otherwise no customer could ever book exactly it. */
     @Transactional
     public BookingSettings updateSettings(Long ownerId, Long studioId, BookingSettings settings) {
+        log.info("OwnerScheduleService: updateSettings initiated - ownerId={}, studioId={}", ownerId, studioId);
         if (settings.minDurationMinutes() % settings.slotIntervalMinutes() != 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "minDurationMinutes must be a multiple of slotIntervalMinutes");
@@ -69,6 +73,8 @@ public class OwnerScheduleService {
         studio.setSlotIntervalMinutes(settings.slotIntervalMinutes());
         studio.setMinDurationMinutes(settings.minDurationMinutes());
         studio.setBufferMinutes(settings.bufferMinutes());
+        log.info("OwnerScheduleService: settings updated successfully - studioId={}, slotInterval={}, minDuration={}, buffer={}",
+                studioId, studio.getSlotIntervalMinutes(), studio.getMinDurationMinutes(), studio.getBufferMinutes());
         return BookingSettings.from(studio);
     }
 
@@ -86,6 +92,8 @@ public class OwnerScheduleService {
     @Transactional
     public List<AvailabilityRuleDto> saveAvailabilityRules(Long ownerId, Long studioId,
                                                            List<AvailabilityRuleDto> rules) {
+        log.info("OwnerScheduleService: saveAvailabilityRules initiated - ownerId={}, studioId={}, rulesCount={}",
+                ownerId, studioId, rules.size());
         findOwned(ownerId, studioId);
         for (AvailabilityRuleDto rule : rules) {
             if (!rule.startTime().isBefore(rule.endTime())) {
@@ -101,6 +109,7 @@ public class OwnerScheduleService {
         availabilityRuleRepository.saveAll(rules.stream()
                 .map(rule -> new AvailabilityRule(studioId, rule.dayOfWeek(), rule.startTime(), rule.endTime()))
                 .toList());
+        log.info("OwnerScheduleService: weekly availability rules updated successfully for studioId={}", studioId);
         return getAvailabilityRules(ownerId, studioId);
     }
 
@@ -118,6 +127,8 @@ public class OwnerScheduleService {
     /** The times are read on the studio's own clock (its timezone), then stored as exact instants. */
     @Transactional
     public BlockedSlotResponse addBlockedSlot(Long ownerId, Long studioId, BlockedSlotRequest request) {
+        log.info("OwnerScheduleService: addBlockedSlot requested - ownerId={}, studioId={}, startTime={}, endTime={}",
+                ownerId, studioId, request.startTime(), request.endTime());
         ZoneId zone = ZoneId.of(findOwned(ownerId, studioId).getTimezone());
         Instant start = request.startTime().atZone(zone).toInstant();
         Instant end = request.endTime().atZone(zone).toInstant();
@@ -127,16 +138,20 @@ public class OwnerScheduleService {
         if (!end.isAfter(Instant.now())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "The blocked period must end in the future");
         }
-        return BlockedSlotResponse.from(
-                blockedSlotRepository.save(new BlockedSlot(studioId, start, end, Text.trimToNull(request.reason()))));
+        BlockedSlot saved = blockedSlotRepository.save(new BlockedSlot(studioId, start, end, Text.trimToNull(request.reason())));
+        log.info("OwnerScheduleService: blocked period added successfully - blockedSlotId={}, start={}, end={}",
+                saved.getId(), saved.getStartTime(), saved.getEndTime());
+        return BlockedSlotResponse.from(saved);
     }
 
     @Transactional
     public void removeBlockedSlot(Long ownerId, Long blockedSlotId) {
+        log.info("OwnerScheduleService: removeBlockedSlot requested - ownerId={}, blockedSlotId={}", ownerId, blockedSlotId);
         BlockedSlot slot = blockedSlotRepository.findById(blockedSlotId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Blocked period not found"));
         findOwned(ownerId, slot.getStudioId());
         blockedSlotRepository.delete(slot);
+        log.info("OwnerScheduleService: blocked slot removed successfully - blockedSlotId={}", blockedSlotId);
     }
 
     // ---- prices ----
@@ -150,6 +165,8 @@ public class OwnerScheduleService {
     /** Replaces the whole price list. Bands for the same weekday (or for every day) must not overlap. */
     @Transactional
     public PricingResponse savePricing(Long ownerId, Long studioId, PricingRequest request) {
+        log.info("OwnerScheduleService: savePricing initiated - ownerId={}, studioId={}, defaultHourlyPrice={}",
+                ownerId, studioId, request.defaultHourlyPrice());
         findOwned(ownerId, studioId);
         List<PriceBand> bands = request.bands() == null ? List.of() : request.bands();
         for (PriceBand band : bands) {
@@ -168,6 +185,8 @@ public class OwnerScheduleService {
         bands.forEach(band -> rules.add(
                 PricingRule.band(studioId, band.dayOfWeek(), band.startTime(), band.endTime(), band.hourlyPrice())));
         pricingRuleRepository.saveAll(rules);
+        log.info("OwnerScheduleService: pricing configurations updated successfully for studioId={} with default price={} and {} custom bands",
+                studioId, request.defaultHourlyPrice(), bands.size());
         return PricingResponse.of(rules);
     }
 

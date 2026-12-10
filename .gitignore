@@ -14,6 +14,14 @@ dist-ssr/
 .env
 .env.local
 .env.*.local
+studio-booking-platform/backend/api-gateway/.settings
+studio-booking-platform/backend/auth-service/.settings
+studio-booking-platform/backend/booking-service/.project
+studio-booking-platform/backend/booking-service/.settings
+studio-booking-platform/backend/config-server/.settings
+studio-booking-platform/backend/discovery-server/.settings
+studio-booking-platform/backend/studio-service/.settings
+
 
 # Eclipse workspace (IDE cache, not project source)
 workspace/

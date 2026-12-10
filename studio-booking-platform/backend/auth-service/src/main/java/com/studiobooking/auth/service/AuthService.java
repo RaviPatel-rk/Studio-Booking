@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Set;
 
+import lombok.extern.slf4j.Slf4j;
+
 import com.studiobooking.auth.dto.AuthResponse;
 import com.studiobooking.auth.dto.LoginRequest;
 import com.studiobooking.auth.dto.OtpVerifyRequest;
@@ -32,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Methods that can throw ApiException after writing (OTP attempt counter, refresh-token reuse revocation)
  * use noRollbackFor so those writes are kept.
  */
+@Slf4j
 @Service
 public class AuthService {
 
@@ -60,6 +63,8 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        log.info("AuthService: registering new user - name='{}', email='{}', phone='{}'",
+                request.name(), request.email(), request.phone());
         String email = Identifiers.normalizeEmail(request.email());
         String phone = Identifiers.normalizePhone(request.phone());
         if (email != null && userRepository.existsByEmail(email)) {
@@ -80,13 +85,15 @@ public class AuthService {
         user.setPhone(phone);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         wanted.forEach(name -> user.getRoles().add(findRole(name)));
-        userRepository.save(user);
+        User saved = userRepository.save(user);
+        log.info("AuthService: user registered successfully - userId={}, roles={}", saved.getId(), wanted);
 
-        return tokenService.issue(user);
+        return tokenService.issue(saved);
     }
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
+        log.info("AuthService: login attempt for identifier='{}'", request.identifier());
         User user = userRepository.findByEmail(Identifiers.normalize(request.identifier()))
                 .or(() -> userRepository.findByPhone(Identifiers.normalize(request.identifier())))
                 .orElse(null);
@@ -94,9 +101,11 @@ public class AuthService {
         String hash = user != null && user.getPasswordHash() != null ? user.getPasswordHash() : dummyHash;
         boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
         if (user == null || !passwordMatches) {
+            log.warn("AuthService: login failed (invalid credentials) for identifier='{}'", request.identifier());
             throw new ApiException(HttpStatus.UNAUTHORIZED, BAD_CREDENTIALS);
         }
         requireActive(user);
+        log.info("AuthService: login successful - userId={}, name='{}'", user.getId(), user.getName());
         return tokenService.issue(user);
     }
 
@@ -107,13 +116,18 @@ public class AuthService {
     @Transactional(noRollbackFor = ApiException.class)
     public AuthResponse refresh(String rawRefreshToken) {
         RefreshToken stored = refreshTokenRepository.findByTokenHash(Hashing.sha256Hex(rawRefreshToken))
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
+                .orElseThrow(() -> {
+                    log.warn("AuthService: refresh failed - raw refresh token hash not found in DB");
+                    return new ApiException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
+                });
 
         if (stored.isRevoked()) {
+            log.warn("AuthService: Reused refresh token detected! Revoking all sessions/tokens for userId={}", stored.getUserId());
             refreshTokenRepository.revokeAllForUser(stored.getUserId());
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
         }
         if (stored.getExpiresAt().isBefore(Instant.now())) {
+            log.warn("AuthService: refresh token expired for userId={}", stored.getUserId());
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Refresh token expired");
         }
 
@@ -122,6 +136,7 @@ public class AuthService {
         requireActive(user);
 
         stored.setRevoked(true);
+        log.info("AuthService: refresh successful, rotated token for userId={}", user.getId());
         return tokenService.issue(user);
     }
 
@@ -129,7 +144,10 @@ public class AuthService {
     @Transactional
     public void logout(String rawRefreshToken) {
         refreshTokenRepository.findByTokenHash(Hashing.sha256Hex(rawRefreshToken))
-                .ifPresent(token -> token.setRevoked(true));
+                .ifPresent(token -> {
+                    log.info("AuthService: logging out user - userId={}", token.getUserId());
+                    token.setRevoked(true);
+                });
     }
 
     /** Sends a code only if the account exists; the caller always gets the same answer. */
@@ -139,6 +157,7 @@ public class AuthService {
         boolean known = Identifiers.isEmail(normalized)
                 ? userRepository.existsByEmail(normalized)
                 : userRepository.existsByPhone(normalized);
+        log.info("AuthService: request to send OTP for '{}' (exists={})", target, known);
         if (known) {
             otpService.issue(normalized);
         }
@@ -147,9 +166,11 @@ public class AuthService {
     @Transactional(noRollbackFor = ApiException.class)
     public UserResponse verifyOtp(OtpVerifyRequest request) {
         String target = Identifiers.normalize(request.target());
+        log.info("AuthService: verifying OTP for '{}'", target);
         otpService.verifyAndConsume(target, request.code());
         User user = findByTarget(target);
         markVerified(user, target);
+        log.info("AuthService: OTP verified successfully - userId={}, target='{}'", user.getId(), target);
         return UserResponse.from(user);
     }
 
@@ -157,11 +178,13 @@ public class AuthService {
     @Transactional(noRollbackFor = ApiException.class)
     public void resetPassword(PasswordResetRequest request) {
         String target = Identifiers.normalize(request.target());
+        log.info("AuthService: resetting password for '{}'", target);
         otpService.verifyAndConsume(target, request.code());
         User user = findByTarget(target);
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         markVerified(user, target);
         refreshTokenRepository.revokeAllForUser(user.getId());
+        log.info("AuthService: password reset and sessions revoked successfully for userId={}", user.getId());
     }
 
     private User findByTarget(String target) {

@@ -1,5 +1,7 @@
 package com.studiobooking.studio.service;
 
+import lombok.extern.slf4j.Slf4j;
+
 import com.studiobooking.studio.dto.PageResponse;
 import com.studiobooking.studio.dto.StudioResponse;
 import com.studiobooking.studio.entity.ApprovalStatus;
@@ -18,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Moderation. Approving makes a published studio public. Rejecting hides it again, so it also works as a takedown
  * of a studio that was approved earlier. The owner can publish a rejected studio again to request a new review.
  */
+@Slf4j
 @Service
 public class AdminStudioService {
 
@@ -52,15 +55,19 @@ public class AdminStudioService {
 
     @Transactional
     public StudioResponse approve(Long studioId) {
+        log.info("AdminStudioService: approving studioId={}", studioId);
         Studio studio = find(studioId);
         studio.setApprovalStatus(ApprovalStatus.APPROVED);
+        log.info("AdminStudioService: studioId={} successfully APPROVED", studioId);
         return StudioResponse.from(studio);
     }
 
     @Transactional
     public StudioResponse reject(Long studioId) {
+        log.info("AdminStudioService: rejecting studioId={}", studioId);
         Studio studio = find(studioId);
         studio.setApprovalStatus(ApprovalStatus.REJECTED);
+        log.info("AdminStudioService: studioId={} successfully REJECTED", studioId);
         return StudioResponse.from(studio);
     }
 

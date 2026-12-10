@@ -304,6 +304,7 @@ The "planned" paths are routed already so the PDF endpoints (section 8.6) do not
 
 - [x] **Studio Image BLOB & Multi-image upload:** `V3__studio_image_blob.sql` migration, `StudioImage` entity with `imageData BYTEA`, `GET /studios/images/{id}` streaming endpoint, `POST /owner/studios/{id}/images/upload` multipart upload, `PATCH /owner/studios/{id}/images/{id}/primary` selection, frontend multi-image upload & URL provision on studio creation (`StudioForm`, `CreateStudioPage`) and edit (`ImageManager`), and full image gallery display (`ImageGallery`, `StudioDetailPage`).
 - [x] **Navigation & Landing page update:** Root path (`/`) defaults to Studio search/listing; previous landing page moved to `/list-your-studio` with a dedicated "List your studio" link in the top navbar.
+- [x] **Real-time Owner Dashboard & Bookings Tracker (Sprint 8):** Dashboard fetching real-time statistics (`awaitingPayment`, `upcomingConfirmed`, `completed`, `cancelled`, `earnings`) and a list of recent bookings. Built a fully functional "Received Bookings" manager page with status filters (All, Hold, Confirmed, Completed, Cancelled), pagination, and an action to mark confirmed bookings as done. Added a 5s-interval polling system that renders a beautiful sliding popup alert with a pulsing live dot whenever a new booking hold is registered.
 - [x] This README
 
 ### Not verified yet
@@ -349,7 +350,8 @@ Each item names the backend piece it waits for. When that service is built, repl
 - [ ] Studio search: rating and popularity sort, availability filter, sort by price. Add the map to the details page. Price filter is done. *Waits for reviews and booking-service.*
 - [ ] Booking flow: choose date and time, hold, `/checkout/:bookingId` with Razorpay, `/booking/success/:bookingId`. *Waits for booking-service and payment-service.* Remember: the browser's checkout result is not proof of payment, so reload the booking and show the status the server reports.
 - [ ] `/account/bookings` and `/account/bookings/:id` (history, cancel, receipt). *Waits for booking-service.*
-- [ ] Owner pages: dashboard metrics, `/owner/calendar` (blocked periods are managed on the studio's schedule page for now), `/owner/bookings`, `/owner/earnings`, `/owner/payouts`, `/owner/settings`. Pricing, opening hours and blocked periods are done on `/owner/studios/:id/schedule`. *The rest waits for booking and payment services.*
+- [x] Owner pages: dashboard metrics and `/owner/bookings` are fully completed with live polling and a sliding pop-up booking notification alert.
+- [ ] Owner calendar & payouts: `/owner/calendar` (blocked periods are managed on the studio's schedule page for now), `/owner/earnings`, `/owner/payouts`, `/owner/settings`. *The rest waits for booking and payment services.*
 - [ ] Admin pages: `/admin/bookings`, `/admin/payments`, `/admin/refunds`, `/admin/commission`, `/admin/reports`, `/admin/settings`. *Wait for booking and payment services.*
 - [ ] Studio image upload (today the owner pastes a link). *Waits for S3 upload in studio-service.*
 - [ ] Favorites and reviews (PDF 3.10). *Wait for those backend features.*

@@ -19,8 +19,7 @@ import com.studiobooking.booking.exception.ApiException;
 import com.studiobooking.booking.repository.BookingRepository;
 import com.studiobooking.booking.repository.BookingSpecs;
 import com.studiobooking.booking.util.Paging;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
@@ -39,10 +38,10 @@ import org.springframework.transaction.annotation.Transactional;
  * and payment-service must refund it.</li>
  * </ul>
  */
+@Slf4j
 @Service
 public class BookingService {
 
-    private static final Logger log = LoggerFactory.getLogger(BookingService.class);
     private static final Set<BookingStatus> UNPAID = Set.of(BookingStatus.HOLD, BookingStatus.PENDING_PAYMENT);
 
     private final BookingRepository bookingRepository;
@@ -71,6 +70,8 @@ public class BookingService {
 
     @Transactional
     public BookingResponse createHold(Long customerId, CreateHoldRequest request) {
+        log.info("BookingService: createHold initiated - customerId={}, studioId={}, startTime={}, endTime={}",
+                customerId, request.studioId(), request.startTime(), request.endTime());
         Instant now = clock.instant();
         Instant start = request.startTime().toInstant();
         Instant end = request.endTime().toInstant();
@@ -104,7 +105,10 @@ public class BookingService {
                 blockedUntil, quote.timezone(), quote.price(), quote.currency(),
                 now.plusSeconds(holdMinutes * 60L));
         try {
-            return BookingResponse.from(bookingRepository.saveAndFlush(booking));
+            Booking saved = bookingRepository.saveAndFlush(booking);
+            log.info("BookingService: hold created successfully - bookingId={}, studioId={}, customerId={}, start={}, end={}",
+                    saved.getId(), saved.getStudioId(), saved.getCustomerId(), saved.getStartTime(), saved.getEndTime());
+            return BookingResponse.from(saved);
         } catch (DataIntegrityViolationException e) {
             // Two requests raced past the check above; the database constraint let only one through.
             throw taken();
@@ -130,6 +134,8 @@ public class BookingService {
     /** Customer, studio owner or admin may cancel. The customer and owner see "not found" for others' bookings. */
     @Transactional
     public BookingResponse cancel(Long id, Long userId, boolean admin, String reason) {
+        log.info("BookingService: cancel request received - bookingId={}, userId={}, isAdmin={}, reason='{}'",
+                id, userId, admin, reason);
         Booking booking = lock(id);
         CancelledBy by;
         if (admin) {
@@ -142,6 +148,7 @@ public class BookingService {
             throw notFound();
         }
         booking.cancel(by, trimToNull(reason), clock.instant());
+        log.info("BookingService: booking cancelled successfully - bookingId={}, cancelledBy={}", id, by);
         return BookingResponse.from(booking);
     }
 
@@ -152,6 +159,7 @@ public class BookingService {
      */
     @Transactional
     public BookingResponse confirmWithoutPayment(Long id, Long customerId) {
+        log.info("BookingService: confirmWithoutPayment initiated - bookingId={}, customerId={}", id, customerId);
         if (!testPaymentEnabled) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Not found");
         }
@@ -165,6 +173,7 @@ public class BookingService {
             throw new ApiException(HttpStatus.CONFLICT, "The hold has expired. Please pick the slot again.");
         }
         booking.confirm(now);
+        log.info("BookingService: confirmed booking without payment successfully - bookingId={}", id);
         return BookingResponse.from(booking);
     }
 
@@ -203,16 +212,20 @@ public class BookingService {
     /** Payment has started: give the customer the longer payment window. Repeated calls change nothing. */
     @Transactional
     public BookingResponse paymentStarted(Long id) {
+        log.info("BookingService: paymentStarted initiated - bookingId={}", id);
         Booking booking = lock(id);
         booking.markPendingPayment(clock.instant().plusSeconds(paymentWindowMinutes * 60L));
+        log.info("BookingService: bookingId={} marked as PENDING_PAYMENT", id);
         return BookingResponse.from(booking);
     }
 
     /** Payment succeeded. Repeated calls (webhook retries) change nothing. 409 when the booking was cancelled. */
     @Transactional
     public BookingResponse confirm(Long id) {
+        log.info("BookingService: confirm initiated - bookingId={}", id);
         Booking booking = lock(id);
         booking.confirm(clock.instant());
+        log.info("BookingService: bookingId={} confirmed successfully with payment", id);
         return BookingResponse.from(booking);
     }
 
