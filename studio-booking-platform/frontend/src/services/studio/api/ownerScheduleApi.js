@@ -21,4 +21,8 @@ export const ownerScheduleApi = {
   // { defaultHourlyPrice, bands: [{ dayOfWeek | null, startTime, endTime, hourlyPrice }] }. Saving replaces everything.
   getPricing: (studioId) => unwrap(apiClient.get(`/owner/studios/${studioId}/pricing`)),
   savePricing: (studioId, pricing) => unwrap(apiClient.put(`/owner/studios/${studioId}/pricing`, pricing)),
+
+  // [{ name, description }]. Saving replaces the whole list.
+  getEquipment: (studioId) => unwrap(apiClient.get(`/owner/studios/${studioId}/equipment`)),
+  saveEquipment: (studioId, items) => unwrap(apiClient.put(`/owner/studios/${studioId}/equipment`, { items })),
 };

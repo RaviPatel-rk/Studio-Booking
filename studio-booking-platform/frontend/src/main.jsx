@@ -10,6 +10,7 @@ import './styles/layout.css';
 import './styles/marketplace.css';
 import './services/auth/auth.css';
 import './services/studio/studio.css';
+import './services/booking/booking.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

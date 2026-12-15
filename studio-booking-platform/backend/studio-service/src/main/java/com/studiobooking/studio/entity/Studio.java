@@ -100,6 +100,13 @@ public class Studio {
     @Column(name = "buffer_minutes", nullable = false)
     private int bufferMinutes = 0;
 
+    /** Average of the visible reviews (0 while there are none). Kept up to date by ReviewService. */
+    @Column(name = "avg_rating", nullable = false, precision = 3, scale = 2)
+    private BigDecimal avgRating = BigDecimal.ZERO;
+
+    @Column(name = "review_count", nullable = false)
+    private int reviewCount = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -307,6 +314,22 @@ public class Studio {
 
     public void setBufferMinutes(int bufferMinutes) {
         this.bufferMinutes = bufferMinutes;
+    }
+
+    public BigDecimal getAvgRating() {
+        return avgRating;
+    }
+
+    public void setAvgRating(BigDecimal avgRating) {
+        this.avgRating = avgRating;
+    }
+
+    public int getReviewCount() {
+        return reviewCount;
+    }
+
+    public void setReviewCount(int reviewCount) {
+        this.reviewCount = reviewCount;
     }
 
     public Instant getCreatedAt() {

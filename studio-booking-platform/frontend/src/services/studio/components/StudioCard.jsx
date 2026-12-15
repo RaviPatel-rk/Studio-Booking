@@ -1,14 +1,25 @@
 import { Link } from 'react-router-dom';
 import { formatLocation, formatPrice } from '@/shared/utils/format';
+import FavoriteButton from './FavoriteButton';
+import StarRating from './StarRating';
 
-/** One studio in the public search results. `studio` is a StudioSummary from the backend. */
-export default function StudioCard({ studio }) {
+/**
+ * One studio in the public search results. `studio` is a StudioSummary from the backend.
+ * `favorite` tells whether the heart starts filled; `onFavoriteChange(isFavorite)` is called after a click.
+ */
+export default function StudioCard({ studio, favorite = false, onFavoriteChange }) {
   // The public detail page works with the slug, which gives a readable link.
   const link = `/studios/${studio.slug || studio.id}`;
 
   return (
     <Link to={link} className="studio-card">
       <div className="studio-card-media">
+        <FavoriteButton
+          key={favorite ? 'saved' : 'not-saved'}
+          studioId={studio.id}
+          initial={favorite}
+          onChange={onFavoriteChange}
+        />
         {studio.primaryImageUrl ? (
           <img className="studio-card-image" src={studio.primaryImageUrl} alt={studio.name} loading="lazy" />
         ) : (
@@ -18,6 +29,11 @@ export default function StudioCard({ studio }) {
 
       <div className="studio-card-body">
         <h3 className="studio-card-title">{studio.name}</h3>
+        {studio.reviewCount > 0 && (
+          <p className="studio-card-rating">
+            <StarRating value={studio.avgRating} count={studio.reviewCount} />
+          </p>
+        )}
 
         {/* Place and price on one line, the two things being compared when
             someone scans a row of these. */}

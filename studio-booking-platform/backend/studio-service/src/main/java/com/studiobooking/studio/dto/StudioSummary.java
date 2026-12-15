@@ -10,7 +10,7 @@ import com.studiobooking.studio.entity.StudioImage;
 
 /**
  * One row of the public search result. hourlyPrice is the normal price per hour in INR (null while the owner has
- * not set one). Rating and an availability indicator are not here yet: reviews and bookings are later sprints.
+ * not set one). avgRating is the average of the visible reviews (0 and reviewCount 0 while there are none).
  */
 public record StudioSummary(
         Long id,
@@ -21,12 +21,15 @@ public record StudioSummary(
         Integer capacity,
         BigDecimal hourlyPrice,
         String primaryImageUrl,
-        List<String> categories) {
+        List<String> categories,
+        BigDecimal avgRating,
+        int reviewCount) {
 
     public static StudioSummary from(Studio studio, BigDecimal hourlyPrice) {
         List<String> categories = studio.getCategories().stream().map(Category::getName).sorted().toList();
         return new StudioSummary(studio.getId(), studio.getSlug(), studio.getName(), studio.getCity(),
-                studio.getState(), studio.getCapacity(), hourlyPrice, primaryImageUrl(studio), categories);
+                studio.getState(), studio.getCapacity(), hourlyPrice, primaryImageUrl(studio), categories,
+                studio.getAvgRating(), studio.getReviewCount());
     }
 
     private static String primaryImageUrl(Studio studio) {

@@ -3,6 +3,68 @@
 Microservices backend for booking studios. Owners list studios, users book and pay for them, admins manage everything.
 
 ---
+## 0. To do (kept at the top on purpose)
+
+### To do
+- [ ] **Performance: resolve the slow owner dashboard** (found by reading the code, not yet measured with timings):
+  - [ ] The dashboard (`OwnerDashboardPage.jsx`) calls `ownerStudioApi.list({ size: 1 })` only to read `totalElements`. That reaches `OwnerStudioService.list`, which builds full `StudioResponse` objects and loads `Studio.images`. `StudioImage.imageData` is a plain `byte[]` (`BYTEA`), so the bytes of every image of every studio are read from PostgreSQL on each call. Fix: add a cheap studio-count endpoint (or a lightweight list without images), and/or make `imageData` lazy (`@Basic(fetch = LAZY)` with bytecode enhancement) or read images through a projection that skips the bytes.
+  - [ ] The page polls every 10 s (`setInterval` in `OwnerDashboardPage.jsx`), which repeats the load above. Poll every 30-60 s, or only refresh the booking list.
+  - [ ] `OwnerOverviewService.dashboard` runs five separate count/sum queries. Combine them into one grouped query (minor).
+  - [ ] `BookingService.withNames` makes an HTTP call to auth-service on every owner booking list. Consider a short cache for user names.
+- [ ] **Performance: resolve the slow "send review"** (`POST /studios/{id}/reviews`, found by reading the code, not yet measured):
+  - [ ] `ReviewService.create` runs two HTTP calls (`BookingClient.getBooking`, then `UserClient.names`) inside the `@Transactional` method, so a database connection stays held while waiting on other services. Do the booking check before the transaction and keep only the writes inside it.
+  - [ ] Drop the second `userClient.names` call from `create` (the client already knows the user's name), or fetch it before the transaction.
+  - [ ] `RestClientConfig` (studio-service and booking-service) uses `SimpleClientHttpRequestFactory`, which opens a new connection for every call. Switch to a pooled client (for example Apache HttpClient 5), and keep the timeouts (2 s connect, 3 s / 5 s read).
+  - [ ] After posting, `ReviewsSection.jsx` reloads the review list, which makes another auth-service lookup, and the form fetches `listMine` (50 bookings). Update the list from the create response instead of reloading, and fetch the completed bookings once per page.
+  - [ ] Measure before and after (log timings around each call, or check `http.server.requests` in `/actuator/prometheus`) to confirm which step is the slowest.
+
+- [ ] **Turn config-server security back on before any shared or real environment.** It was removed on request to get the local run working. To restore it: in config-server, add `spring.security.user.name` and `password` (from `CONFIG_SERVER_USER` and `CONFIG_SERVER_PASSWORD`) to `application.yml`, change `SecurityConfig` back to HTTP Basic with `/actuator/health/**` and `/actuator/info` open, and add `spring.cloud.config.username` and `password` to the `application.yml` of config clients (discovery-server, api-gateway, auth-service, studio-service) and the matching env vars to `launch.json`. Until then the JWT key and database password in `config-repo/` are readable by anyone who can reach port 8888.
+- [ ] Decide whether `/actuator/prometheus` on discovery-server (port 8761) needs protection. Today it is open, like the Eureka dashboard.
+- [ ] Pick a permanent external config folder, set `CONFIG_SEARCH_LOCATIONS` and keep secrets out of git. **Before any shared or real environment:** the JWT key and the database password are plain dev values in `config-repo/` (`application.properties`, `auth-service.properties`, `studio-service.properties`). Replace them with real values in an external folder that is not in git, or move them to a secrets store.
+- [ ] Connect an SMS/email provider for OTP (notifications, sprint 9). Until then OTP only works in dev with `app.otp.log-code=true`.
+- [ ] Add tests for auth-service services and controllers (only the JWT test exists).
+- [ ] Optional KYC and owner onboarding from section 3.1 of the PDF, and the SUPPORT role's permissions.
+- [ ] Decide how to cut off a blocked user immediately (short access-token life, or a block list checked by the gateway).
+- [ ] Studio image upload to S3 (images are stored as BLOBs in PostgreSQL today), plus add-on services from section 3.3. (Equipment is done.)
+- [ ] Sprint 5 follow-ups: sort search by price; tests for `OwnerScheduleService` and `AvailabilityService` (only the pure `PriceCalculator` and `SlotCalculator` have tests); owner-side slot rules that need decisions (a minimum notice before a booking, a limit on blocked periods in the past).
+- [ ] Availability indicator in search results and sort by popularity. (Rating and "Best rated" sort are done.)
+- [ ] Studio tests: the search specification and the lifecycle rules need tests (only `SlugsTest` exists).
+- [ ] Studio cache or index tuning when search volume grows (a `lower(name)` index would help the name filter).
+- [ ] booking-service follow-ups: actual refunds (with payment-service; the cancellation preview uses a fixed 48h/24h rule, not a per-studio policy), tests for `BookingService`, `NotificationService` and the controllers (only `BookingTest` and `BookingStatusTest` exist), and a test of the exclusion constraint against a real PostgreSQL.
+- [ ] **Compile and run everything added in the last round** (reviews, favorites, equipment, notifications, invoice, reminders). Never built on request. See "Not verified yet".
+- [ ] Remove the debug `System.out.println` in `PublicStudioService.search` (studio-service).
+- [ ] Add a review-form picker that pages beyond the first 50 completed bookings, and filled hearts on landing page cards.
+- [ ] Build `payment-service`: Razorpay payments (amounts are INR rupees in our data, so convert to paise for Razorpay), webhook with signature verification, `POST /payments/*/refund` for ADMIN, `/owner/earnings`, `/owner/payouts`, `/admin/reports/**`.
+- [ ] Notifications: in-app notifications are done inside booking-service. Still to do: email and SMS delivery and the OTP provider, and payment messages.
+- [ ] Check the gateway's planned routes `/owner/earnings`, `/owner/payouts`, `/admin/reports/**`. They answer 503 until payment-service exists, and the owning service is a guess. (`/owner/dashboard` and `/owner/calendar` are now served by booking-service.)
+- [ ] Make downstream services reachable only through the gateway, because they trust `X-User-Id` and `X-User-Roles`.
+- [ ] Gateway hardening: rate limiting, timeouts and circuit breaker. Decide whether to move to RS256 and JWKS. (CORS is done, see the gateway section; the gateway has still not been compiled with it.)
+- [ ] Review the wide public rules (`GET /studios/**`, `/auth/**`) when sub-resources are added.
+- [ ] Add tests for all modules. None exist yet.
+- [ ] Database choice per service, Dockerfiles and docker-compose.
+
+#### Frontend to do
+Each item names the backend piece it waits for. When that service is built, replace the `ComingSoon` page with the real one and use the matching file in `services/<service>/api/`.
+- [ ] **Install and run it for the first time:** `npm install`, then `npm run dev` in `frontend/`. The frontend has never been run. Send build or console errors back.
+- [ ] Create `frontend/.gitignore` by hand (`node_modules`, `dist`, `.env.local`, `.env`). Bob's editing tool blocks that file name.
+- [ ] Check these frontend files by running them, because they were edited in parallel or are new and have never been run: `AdminCategoriesPanel.jsx`, the debounced `useFetch` dependencies in `StudioSearchPage.jsx`, and the sprint 5 panels in `services/studio/components/`.
+- [ ] Studio details page: a month calendar (FullCalendar) and a map. Price, slot picker, rating, reviews, equipment and favorite are done.
+- [ ] Studio search: popularity sort, availability filter, sort by price. Price filter and "Best rated" sort are done.
+- [ ] Booking flow: the Razorpay step of `/checkout/:bookingId`. *Waits for payment-service.* (Slot choice, hold, `/account/bookings` and `/account/bookings/:id` with refund notice and invoice are done.) Remember: the browser's checkout result is not proof of payment, so reload the booking and show the status the server reports.
+- [x] Owner pages: dashboard metrics and `/owner/bookings` are fully completed with live polling and a sliding pop-up booking notification alert.
+- [ ] Owner pages still to do: `/owner/earnings`, `/owner/payouts` (wait for payment-service) and `/owner/settings` (no backend defined). `/owner/calendar` is done.
+- [ ] Admin pages still to do: `/admin/payments`, `/admin/refunds`, `/admin/commission`, `/admin/reports` (wait for payment-service) and `/admin/settings` (no backend defined). `/admin/bookings` and `/admin/reviews` are done.
+- [ ] Studio image upload to S3 (today images are uploaded as files stored in PostgreSQL, or pasted as a link). *Waits for S3 upload in studio-service.*
+- [ ] Run the new frontend pages (favorites, reviews, notifications, owner calendar, admin bookings and reviews, invoice) against the backend. They only passed `npm run build`.
+- [ ] OTP verification at registration. Today the user verifies on `/account/profile`, because the backend does not require it before login.
+- [ ] Set `app.cors.allowed-origins` for the production domain in `api-gateway-prod.properties`. In development the Vite proxy avoids CORS.
+- [ ] Production build and hosting (S3 + CloudFront, PDF section 12), Dockerfile for the frontend.
+- [ ] Frontend tests (none exist) and accessibility review.
+- [ ] Decide on the PDF's suggested libraries (Tailwind CSS, Redux Toolkit, React Hook Form, Zod, FullCalendar). They were left out on purpose: plain CSS and small hooks were enough so far. Add FullCalendar when the calendar page is built.
+- [ ] Token storage: tokens are kept in `localStorage`, which is simple but readable by any script on the page. Consider httpOnly cookies before launch.
+
+---
+
 
 ## 1. Important details (read this first)
 
@@ -36,8 +98,8 @@ Microservices backend for booking studios. Owners list studios, users book and p
 | `config-server` | 8888 | Serves properties files from an external folder to all services |
 | `api-gateway` | **8090** | Single entry point: JWT check, role rules, routing. Moved off 8080, which `PEMHTTPD-x64` holds on this machine. Set in `config-repo/api-gateway.properties`. |
 | `auth-service` | 8081 | Register, login, OTP, refresh tokens, profile, admin user management; issues JWTs |
-| `studio-service` | 8082 | Studios, images, categories, amenities, public search, admin moderation |
-| `booking-service` | 8083 | Bookings: hold, payment hand-off, confirm, cancel, complete, owner dashboard and calendar |
+| `studio-service` | 8082 | Studios, images, categories, amenities, public search, admin moderation, reviews, favorites, equipment |
+| `booking-service` | 8083 | Bookings: hold (one or several slots), payment hand-off, confirm, cancel, complete, notifications, invoice, owner dashboard and calendar |
 | `payment-service` | not built | Payments, Razorpay webhook, refunds |
 | `frontend` (React + Vite) | 5173 (dev) | Website, owner dashboard and admin panel. See section 4. | 
 
@@ -83,7 +145,9 @@ CREATE DATABASE studio_booking OWNER studio_app;
 Flyway then creates the tables on the first start. Because the services share the schema, each has its **own Flyway history table** (`flyway_history_auth`, `flyway_history_studio`), and the table names must stay unique across services:
 - auth-service `V1__auth_schema.sql`: users, roles, user_roles, refresh_tokens, otp_codes.
 - studio-service `V1__studio_schema.sql`, `V2__availability_and_pricing.sql`, and `V3__studio_image_blob.sql`: categories, amenities, studios, studio_images (with BLOB storage support), studio_categories, studio_amenities, availability_rules, blocked_slots, pricing_rules.
-- booking-service `V1__booking_schema.sql`: bookings (history table `flyway_history_booking`). It runs `CREATE EXTENSION IF NOT EXISTS btree_gist`, which the database owner `studio_app` may do on PostgreSQL 13 or newer. If it fails, run `CREATE EXTENSION btree_gist;` once in `studio_booking` as `postgres`.
+- studio-service `V4__reviews_favorites_equipment.sql`: reviews, favorites, studio_equipment, plus `avg_rating` and `review_count` on studios.
+- booking-service `V1__booking_schema.sql` and `V2__notifications.sql`: bookings, notifications (history table `flyway_history_booking`). V1 runs `CREATE EXTENSION IF NOT EXISTS btree_gist`, which the database owner `studio_app` may do on PostgreSQL 13 or newer. If it fails, run `CREATE EXTENSION btree_gist;` once in `studio_booking` as `postgres`.
+- booking-service optional settings: `app.booking.reminder-hours-ahead` (default 24) and `app.booking.reminder-check-millis` (default 600000) control the reminder notification job.
 
 You create no tables by hand. If an earlier attempt already ran Flyway (`V1` was rewritten in place), reset first (run it connected to the `postgres` database, not `studio_booking`):
 ```sql
@@ -116,23 +180,23 @@ java -jar discovery-server\target\discovery-server-0.0.1-SNAPSHOT.jar # 8761
 java -jar auth-service\target\auth-service-0.0.1-SNAPSHOT.jar         # 8081
 java -jar studio-service\target\studio-service-0.0.1-SNAPSHOT.jar     # 8082
 java -jar booking-service\target\booking-service-0.0.1-SNAPSHOT.jar   # 8083
-java -jar api-gateway\target\api-gateway-0.0.1-SNAPSHOT.jar           # 8080
+java -jar api-gateway\target\api-gateway-0.0.1-SNAPSHOT.jar           # 8090
 ```
 config-server must run from `backend/config-server/` (its default folder is `./config-repo/`). The other five commands run from `backend/`. Or run config-server from anywhere by setting `CONFIG_SEARCH_LOCATIONS=file:C:/SpringBoot/Bob/java_project_bob_17/TestingProject/studio-booking-platform/backend/config-server/config-repo/`. The jar file names above assume the default `artifactId-version` naming: check `target/` if one is not found.
 
 **Starting from the IDE instead:** `TestingProject/.vscode/launch.json` has six run configurations, numbered in start order (1 config-server, 2 discovery-server, 3 auth-service, 4 studio-service, 5 booking-service, 6 api-gateway). They set the config-server working folder, and the `dev` profile plus the bootstrap admin for auth-service only. Run them one at a time from Run and Debug, and wait for each to finish starting before the next. A client that fails with `Could not locate PropertySource ... Connection refused` means config-server (port 8888) is not running: check its own console first.
 
-**6. Check it:** `http://localhost:8761` lists the services; `http://localhost:8888/actuator/health` is UP; `GET http://localhost:8080/api/v1/studios` through the gateway returns an empty list (the categories are seeded, the studios are not).
+**6. Check it:** `http://localhost:8761` lists the services; `http://localhost:8888/actuator/health` is UP; `GET http://localhost:8090/api/v1/studios` through the gateway returns an empty list (the categories are seeded, the studios are not).
 
 **7. Frontend:**
 ```powershell
 cd frontend
 npm install
-npm run dev      # http://localhost:5173, the Vite proxy sends /api to the gateway on 8080
+npm run dev      # http://localhost:5173, the Vite proxy sends /api to the gateway on 8090
 ```
 Create `frontend/.gitignore` by hand first if you use git. `.env.example` needs no copy: the defaults work.
 
-**8. Try it:** log in with the bootstrap admin, create a category if needed, register an owner, create and publish a studio, set its prices and opening hours on `/owner/studios/:id/schedule`, approve it as admin, then view it as a customer. Booking, payment, reviews and notifications are placeholders (those services are not built).
+**8. Try it:** log in with the bootstrap admin, create a category if needed, register an owner, create and publish a studio, set its prices and opening hours on `/owner/studios/:id/schedule`, approve it as admin, then view it as a customer. Then book it as a customer (use the temporary "Pay (test)" button), mark the booking done as the owner, and leave a review as the customer. Notifications appear under the bell. Real payment is not built.
 
 
 
@@ -142,7 +206,7 @@ Create `frontend/.gitignore` by hand first if you use git. `.env.example` needs 
 
 ```mermaid
 flowchart LR
-    Client --> GW[api-gateway :8080]
+    Client --> GW[api-gateway :8090]
     GW -->|lb://| Auth[auth-service]
     GW -->|lb://| Studio[studio-service]
     GW -->|lb://| Booking[booking-service]
@@ -170,8 +234,8 @@ flowchart LR
 | Service | Paths (all under `/api/v1`) |
 |---|---|
 | auth-service | `/auth/**`, `/users/me`, `/admin/users/**` |
-| studio-service | `/studios/**`, `/owner/studios/**`, `/categories/**`, `/amenities/**`, `/admin/studios/**`, `/admin/categories/**`, `/admin/amenities/**`, `/owner/blocked-slots/**` |
-| booking-service | `/bookings/**`, `/owner/bookings/**`, `/users/me/bookings`, `/admin/bookings/**`, plus planned `/owner/dashboard`, `/owner/calendar` |
+| studio-service | `/studios/**`, `/owner/studios/**`, `/categories/**`, `/amenities/**`, `/admin/studios/**`, `/admin/categories/**`, `/admin/amenities/**`, `/owner/blocked-slots/**`, `/users/me/favorites/**`, `/admin/reviews/**` |
+| booking-service | `/bookings/**` (including `/cancellation-preview` and `/invoice`), `/owner/bookings/**`, `/users/me/bookings`, `/users/me/notifications/**`, `/admin/bookings/**`, `/owner/dashboard`, `/owner/calendar` |
 | payment-service | `/payments/**`, `/admin/payments/**`, plus planned `/owner/earnings`, `/owner/payouts`, `/admin/reports/**` |
 
 The "planned" paths are routed already so the PDF endpoints (section 8.6) do not return 404 later. Until their service exists they answer 503. The owning service is a guess: change the route if a different service ends up serving one of them.
@@ -225,6 +289,7 @@ The "planned" paths are routed already so the PDF endpoints (section 8.6) do not
 
 - Admins cannot block themselves or remove their own ADMIN role.
 - **Trusted headers:** `/users/me` and `/admin/users/**` read `X-User-Id` and `X-User-Roles` set by the gateway. The admin endpoints also check the role themselves.
+- **Internal:** `GET /internal/v1/users/names?ids=1,2,3` returns `{id: name}` for studio-service and booking-service. Not routed by the gateway, no login check.
 - **Not covered yet:** a blocked user's existing access token stays valid until it expires (15 minutes). There is no rate limiting on login.
 
 ### Studio service (`backend/studio-service`)
@@ -275,10 +340,50 @@ The "planned" paths are routed already so the PDF endpoints (section 8.6) do not
 | PATCH | `/admin/categories/{id}/status` | ADMIN | `ACTIVE` or `INACTIVE` (categories are never deleted) |
 | POST | `/admin/amenities` | ADMIN | Create |
 | PUT, DELETE | `/admin/amenities/{id}` | ADMIN | Rename; delete (409 while a studio still uses it) |
+| GET | `/studios/{idOrSlug}/reviews` | public | Visible reviews, paged |
+| POST | `/studios/{idOrSlug}/reviews` | logged in | Review a studio for a COMPLETED booking (`bookingId`, `rating`, `comment`) |
+| GET | `/users/me/favorites`, `/users/me/favorites/ids` | logged in | Saved studios (paged) and just the ids |
+| PUT, DELETE | `/users/me/favorites/{studioId}` | logged in | Save or remove a favorite |
+| GET | `/admin/reviews` | ADMIN | List all reviews, optional status |
+| PATCH | `/admin/reviews/{id}/status` | ADMIN | `VISIBLE` or `HIDDEN` |
+| GET, PUT | `/owner/studios/{id}/equipment` | OWNER | Equipment list (PUT replaces all) |
 
 - **Trusted headers:** owner and admin endpoints read `X-User-Id` and `X-User-Roles` set by the gateway and check the role themselves.
-- **Not built yet:** price sort, rating and popularity sort, availability filter and indicator (they need reviews and bookings). The PDF's single `PUT /owner/pricing` is replaced by the per-studio `/owner/studios/{id}/pricing`, because an owner can have several studios.
+- **Reviews, favorites and equipment** (`V4__reviews_favorites_equipment.sql`): `studios` gets `avg_rating` and `review_count`; new tables `reviews` (one per booking, rating 1 to 5, status `VISIBLE` or `HIDDEN`), `favorites` (one per user and studio) and `studio_equipment`. Creating a review calls booking-service (`BookingClient.getBooking`) and needs a COMPLETED booking of the caller for that studio. `UserClient` fetches reviewer names from auth-service (empty on failure).
+- **Not built yet:** price sort and the availability filter. The PDF's single `PUT /owner/pricing` is replaced by the per-studio `/owner/studios/{id}/pricing`, because an owner can have several studios.
 - **Not compiled or run:** V2, the new entities, services and tests have never been built. Run the Maven build and the first start, then send me the errors. The old `studio_catalog` database is no longer used: start fresh in the shared `studio_booking` database.
+
+### Booking service (`backend/booking-service`)
+- **Database:** the shared `studio_booking` database. Flyway history table `flyway_history_booking`. `V1__booking_schema.sql` creates `bookings` (with a `btree_gist` exclusion constraint that stops two live bookings of one studio overlapping, including the studio's buffer). `V2__notifications.sql` creates `notifications`.
+- **Lifecycle:** `HOLD` (10 minutes, `app.booking.hold-minutes`) then `CONFIRMED` after payment, then `COMPLETED` once the owner marks it done after the end time. A booking can become `CANCELLED` (customer, owner, admin, or the expiry job). Every status change locks the booking row first.
+- **Pricing:** never computed here. studio-service decides whether the period is a valid slot and returns the price (`StudioClient`, `GET /internal/v1/studios/{id}/quote`). Names come from auth-service (`UserClient`); if it is down the names are left out.
+- **Several slots at once:** `POST /bookings/hold/batch` holds up to 10 slots of one studio in one transaction (all or none) and returns one booking per slot. `app.booking.max-open-holds` (now 10) counts every new slot.
+- **Notifications:** in-app only, created on confirmed, cancelled, completed, expired and by `ReminderJob` before the start (`app.booking.reminder-hours-ahead`, default 24, checked every `app.booking.reminder-check-millis`, default 600000). No email or SMS.
+- **Cancellation preview:** 100% over 48 hours before the start, 50% from 24 to 48 hours, 0% under 24 hours, 100% if the owner or an admin cancels. It is information only: no refund happens until payment-service exists.
+- **Invoice:** `INV-000123` style number, only for `CONFIRMED` or `COMPLETED`.
+- **Endpoints** (all under `/api/v1`):
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| POST | `/bookings/hold` | logged in | Hold one slot (`studioId`, `startTime`, `endTime`) |
+| POST | `/bookings/hold/batch` | logged in | Hold several slots: `studioId`, `slots[{startTime,endTime}]`, at most 10 |
+| GET | `/bookings/{id}` | customer, owner, ADMIN | Read one booking |
+| GET | `/bookings/{id}/cancellation-preview` | customer, owner, ADMIN | What a cancel now would refund |
+| GET | `/bookings/{id}/invoice` | customer, owner, ADMIN | Receipt (409 unless confirmed or completed) |
+| POST | `/bookings/{id}/cancel` | customer, owner, ADMIN | Cancel, optional `reason` |
+| POST | `/bookings/{id}/test-pay` | the customer | TESTING ONLY, needs `app.booking.test-payment-enabled=true` |
+| GET | `/users/me/bookings` | logged in | Own bookings, optional `status`, paged |
+| GET | `/users/me/notifications`, `/unread-count` | logged in | Own notifications and the unread number |
+| POST | `/users/me/notifications/{id}/read`, `/read-all` | logged in | Mark read |
+| GET | `/owner/bookings` | OWNER | Bookings of own studios, optional `status`, with customer names |
+| POST | `/owner/bookings/{id}/complete` | OWNER | Mark done (only a confirmed booking whose end time has passed) |
+| GET | `/owner/dashboard` | OWNER | Counts and earnings |
+| GET | `/owner/calendar` | OWNER | Live bookings between `from` and `to` (at most 62 days), with customer names |
+| GET | `/admin/bookings` | ADMIN | All bookings, filters `status`, `studioId`, `customerId`, with names |
+
+- **Internal** (`/internal/v1/bookings`, not routed by the gateway, no login check): `GET /busy` and `GET /{id}` (read by studio-service), `POST /{id}/payment-started` and `POST /{id}/confirm` (for payment-service).
+- **Not compiled or run:** the service, `V2`, the notifications, the invoice, the reminders and the batch hold have never been built. Only `BookingTest` and `BookingStatusTest` exist.
+
 
 ---
 
@@ -305,6 +410,15 @@ The "planned" paths are routed already so the PDF endpoints (section 8.6) do not
 - [x] **Studio Image BLOB & Multi-image upload:** `V3__studio_image_blob.sql` migration, `StudioImage` entity with `imageData BYTEA`, `GET /studios/images/{id}` streaming endpoint, `POST /owner/studios/{id}/images/upload` multipart upload, `PATCH /owner/studios/{id}/images/{id}/primary` selection, frontend multi-image upload & URL provision on studio creation (`StudioForm`, `CreateStudioPage`) and edit (`ImageManager`), and full image gallery display (`ImageGallery`, `StudioDetailPage`).
 - [x] **Navigation & Landing page update:** Root path (`/`) defaults to Studio search/listing; previous landing page moved to `/list-your-studio` with a dedicated "List your studio" link in the top navbar.
 - [x] **Real-time Owner Dashboard & Bookings Tracker (Sprint 8):** Dashboard fetching real-time statistics (`awaitingPayment`, `upcomingConfirmed`, `completed`, `cancelled`, `earnings`) and a list of recent bookings. Built a fully functional "Received Bookings" manager page with status filters (All, Hold, Confirmed, Completed, Cancelled), pagination, and an action to mark confirmed bookings as done. Added a 5s-interval polling system that renders a beautiful sliding popup alert with a pulsing live dot whenever a new booking hold is registered.
+- [x] **Reviews, ratings and favorites** (studio-service, written, not compiled): `V4__reviews_favorites_equipment.sql`, `ReviewService`, `FavoriteService`, `avgRating` and `reviewCount` on studios, search sort `rating`. A customer reviews a studio once per COMPLETED booking they own (checked through `BookingClient`). Admins can hide a review and the rating is recalculated. Frontend: stars, reviews section and heart button on the studio details page and cards, `/account/favorites`, `/admin/reviews`, "Best rated" sort.
+- [x] **Equipment** per studio (`GET`/`PUT /owner/studios/{id}/equipment`, shown on the details page, edited on the schedule page).
+- [x] **Notifications** (booking-service, written, not compiled): `V2__notifications.sql`, in-app notifications for booking confirmed, cancelled, completed, expired and a reminder before the start (`ReminderJob`). Frontend: bell in the navbar and `/account/notifications`. There is still no email or SMS provider.
+- [x] **Cancellation preview and invoice** (booking-service): `GET /bookings/{id}/cancellation-preview` (100% refund over 48h, 50% from 24h to 48h, 0% under 24h, 100% when the owner or an admin cancels) and `GET /bookings/{id}/invoice` (`INV-000123`, only for CONFIRMED or COMPLETED). The preview is information only: no money is refunded until payment-service exists.
+- [x] **Customer and owner names** on booking responses, through `GET /internal/v1/users/names?ids=` in auth-service (owner and admin lists, and the owner calendar).
+- [x] **Owner calendar** (month grid): click a booking to see its details and, once a confirmed booking has ended, press "Mark done" (`POST /owner/bookings/{id}/complete`). **Admin bookings** (table with status and customer filters) and owner bookings with customer name.
+- [x] **Book several slots at once** (written, not compiled or run): `POST /bookings/hold/batch` with `{studioId, slots:[{startTime,endTime}]}` (at most 10) holds all slots in one transaction, so if any is taken or invalid none is held. It creates one booking per slot, and the open-hold limit (`app.booking.max-open-holds`, now 10) counts every new slot. The studio page picker lets the customer click several slots (any day or length, no overlaps), shows the list and total, and opens `/checkout/12,13,14`. Checkout and the success page show, pay (test) and release the bookings as a group; a single id works as before. Each booking stays separate for invoices, cancellation and reviews. Payment is still per booking, so when payment-service is built decide whether one Razorpay order covers the group.
+
+
 - [x] This README
 
 ### Not verified yet
@@ -316,52 +430,11 @@ The "planned" paths are routed already so the PDF endpoints (section 8.6) do not
 - [ ] `api-gateway` and `discovery-server` compile with the config client but have not been started. Check at startup that the gateway receives `app.jwt.issuer` and the Eureka URL from the config server.
 - [ ] **`booking-service` and the studio-service changes for it (`BookingClient`, `BookingQuoteService`, the new `SlotCalculator` overload) have never been compiled, tested or started.** Build from `backend/` and send any errors back. Check the first start of booking-service: Flyway must be able to run `CREATE EXTENSION btree_gist`.
 - [ ] `api-gateway` has not been tested end to end. payment-service does not exist yet.
+- [ ] **Reviews, favorites, equipment, notifications, invoice, cancellation preview, reminders and the admin/owner booking pages were written without compiling anything** (on request). That covers studio `V4__reviews_favorites_equipment.sql`, booking `V2__notifications.sql`, `InternalUserController` in auth-service and every class listed in the sections above. Build from `backend/` and send the errors back. On first start check that Hibernate validates the new entities (`Review`, `Favorite`, `StudioEquipment`, `Notification`) against the migrations. The new frontend only passed `npm run build`; it has not been run against the backend.
+
 
 ### To do
-- [ ] **Turn config-server security back on before any shared or real environment.** It was removed on request to get the local run working. To restore it: in config-server, add `spring.security.user.name` and `password` (from `CONFIG_SERVER_USER` and `CONFIG_SERVER_PASSWORD`) to `application.yml`, change `SecurityConfig` back to HTTP Basic with `/actuator/health/**` and `/actuator/info` open, and add `spring.cloud.config.username` and `password` to the `application.yml` of config clients (discovery-server, api-gateway, auth-service, studio-service) and the matching env vars to `launch.json`. Until then the JWT key and database password in `config-repo/` are readable by anyone who can reach port 8888.
-- [ ] Decide whether `/actuator/prometheus` on discovery-server (port 8761) needs protection. Today it is open, like the Eureka dashboard.
-- [ ] Pick a permanent external config folder, set `CONFIG_SEARCH_LOCATIONS` and keep secrets out of git. **Before any shared or real environment:** the JWT key and the database password are plain dev values in `config-repo/` (`application.properties`, `auth-service.properties`, `studio-service.properties`). Replace them with real values in an external folder that is not in git, or move them to a secrets store.
-- [ ] Connect an SMS/email provider for OTP (notifications, sprint 9). Until then OTP only works in dev with `app.otp.log-code=true`.
-- [ ] Add tests for auth-service services and controllers (only the JWT test exists).
-- [ ] Optional KYC and owner onboarding from section 3.1 of the PDF, and the SUPPORT role's permissions.
-- [ ] Decide how to cut off a blocked user immediately (short access-token life, or a block list checked by the gateway).
-- [ ] Studio image upload to S3 (today the owner registers an existing URL), plus equipment and add-on services from section 3.3.
-- [ ] Sprint 5 follow-ups: sort search by price; tests for `OwnerScheduleService` and `AvailabilityService` (only the pure `PriceCalculator` and `SlotCalculator` have tests); owner-side slot rules that need decisions (a minimum notice before a booking, a limit on blocked periods in the past).
-- [ ] Rating and availability in search results and sort by rating or popularity (need reviews and booking-service).
-- [ ] Studio tests: the search specification and the lifecycle rules need tests (only `SlugsTest` exists).
-- [ ] Studio cache or index tuning when search volume grows (a `lower(name)` index would help the name filter).
-- [ ] booking-service follow-ups: apply the studio's cancellation policy and refund rules (with payment-service), invoice (`GET /bookings/{id}/invoice`), customer name on owner views (needs auth-service), tests for `BookingService` and the controllers (only `BookingTest` and `BookingStatusTest` exist), and a test of the exclusion constraint against a real PostgreSQL.
-- [ ] Build `payment-service`: Razorpay payments (amounts are INR rupees in our data, so convert to paise for Razorpay), webhook with signature verification, `POST /payments/*/refund` for ADMIN, `/owner/earnings`, `/owner/payouts`, `/admin/reports/**`.
-- [ ] Reviews and rating (PDF 3.10): backend, then rating in search and details. Decide which service owns them (studio-service or its own).
-- [ ] Notifications service (PDF sprint 9): email, SMS and OTP provider, booking and payment messages.
-- [ ] Check the gateway's planned routes `/owner/earnings`, `/owner/payouts`, `/admin/reports/**`. They answer 503 until payment-service exists, and the owning service is a guess. (`/owner/dashboard` and `/owner/calendar` are now served by booking-service.)
-- [ ] Make downstream services reachable only through the gateway, because they trust `X-User-Id` and `X-User-Roles`.
-- [ ] Gateway hardening: rate limiting, timeouts and circuit breaker. Decide whether to move to RS256 and JWKS. (CORS is done, see the gateway section; the gateway has still not been compiled with it.)
-- [ ] Review the wide public rules (`GET /studios/**`, `/auth/**`) when sub-resources are added.
-- [ ] Add tests for all modules. None exist yet.
-- [ ] Database choice per service, Dockerfiles and docker-compose.
-
-#### Frontend to do
-Each item names the backend piece it waits for. When that service is built, replace the `ComingSoon` page with the real one and use the matching file in `services/<service>/api/`.
-- [ ] **Install and run it for the first time:** `npm install`, then `npm run dev` in `frontend/`. The frontend has never been run. Send build or console errors back.
-- [ ] Create `frontend/.gitignore` by hand (`node_modules`, `dist`, `.env.local`, `.env`). Bob's editing tool blocks that file name.
-- [ ] Check these frontend files by running them, because they were edited in parallel or are new and have never been run: `AdminCategoriesPanel.jsx`, the debounced `useFetch` dependencies in `StudioSearchPage.jsx`, and the sprint 5 panels in `services/studio/components/`.
-- [ ] Studio details page: rating and reviews, equipment, a month calendar (FullCalendar) and the "Book now" button. Price and the day slot picker are done. *Waits for reviews and booking-service.*
-- [ ] Studio search: rating and popularity sort, availability filter, sort by price. Add the map to the details page. Price filter is done. *Waits for reviews and booking-service.*
-- [ ] Booking flow: choose date and time, hold, `/checkout/:bookingId` with Razorpay, `/booking/success/:bookingId`. *Waits for booking-service and payment-service.* Remember: the browser's checkout result is not proof of payment, so reload the booking and show the status the server reports.
-- [ ] `/account/bookings` and `/account/bookings/:id` (history, cancel, receipt). *Waits for booking-service.*
-- [x] Owner pages: dashboard metrics and `/owner/bookings` are fully completed with live polling and a sliding pop-up booking notification alert.
-- [ ] Owner calendar & payouts: `/owner/calendar` (blocked periods are managed on the studio's schedule page for now), `/owner/earnings`, `/owner/payouts`, `/owner/settings`. *The rest waits for booking and payment services.*
-- [ ] Admin pages: `/admin/bookings`, `/admin/payments`, `/admin/refunds`, `/admin/commission`, `/admin/reports`, `/admin/settings`. *Wait for booking and payment services.*
-- [ ] Studio image upload (today the owner pastes a link). *Waits for S3 upload in studio-service.*
-- [ ] Favorites and reviews (PDF 3.10). *Wait for those backend features.*
-- [ ] Notifications screen. *Waits for the notification service.*
-- [ ] OTP verification at registration. Today the user verifies on `/account/profile`, because the backend does not require it before login.
-- [ ] Set `app.cors.allowed-origins` for the production domain in `api-gateway-prod.properties`. In development the Vite proxy avoids CORS.
-- [ ] Production build and hosting (S3 + CloudFront, PDF section 12), Dockerfile for the frontend.
-- [ ] Frontend tests (none exist) and accessibility review.
-- [ ] Decide on the PDF's suggested libraries (Tailwind CSS, Redux Toolkit, React Hook Form, Zod, FullCalendar). They were left out on purpose: plain CSS and small hooks were enough so far. Add FullCalendar when the calendar page is built.
-- [ ] Token storage: tokens are kept in `localStorage`, which is simple but readable by any script on the page. Consider httpOnly cookies before launch.
+The to-do lists are at the top of this file (section 0).
 
 ### Open questions
 - The earlier design discussion is not stored in the workspace. If decisions from it differ from this README, update the README.
@@ -518,11 +591,13 @@ Backend up, `npm run dev`, then work down this list. Expected results are writte
 ### Known limits
 - **No automated tests in the repo.** The landing page was developed against a Playwright measurement suite (15 widths for alignment, containment, text coverage, dead space, scroll and console; pixel-sampled contrast; panel placement; every calendar month) but those scripts live outside the repo. Comments in `styles/marketplace.css` refer to them by path. Ask for them to be committed if you want them.
 - Payments: no Pay button until payment-service exists. The checkout page shows the hold and the countdown only.
-- Reviews, ratings, a shoot-type column, `spaceType`, reference-image search and map or distance sorting have no backend, so the UI for them is absent or inert.
+- A shoot-type column, `spaceType`, reference-image search and map or distance sorting have no backend, so the UI for them is absent or inert. Reviews, ratings, favorites and equipment now have a backend (never run).
+- The landing page cards (`LandingPage.jsx`) show no filled hearts for already-saved studios; the search and details pages do.
+- The review form lists only the caller's COMPLETED bookings, fetched with `size=50`. A customer with more than 50 bookings may not see an older one.
 - The slot picker only highlights a slot. Booking needs booking-service.
 - Studio times shown to guests are on the studio's own clock, not the visitor's.
 - Client-rendered SPA: search engines see an empty page. It needs prerendering or SSR before launch. `robots.txt`, `sitemap.xml` and per-page titles and descriptions (`useSeo`) are in place for when it does.
-- Owner calendar, bookings, earnings, payouts and the admin bookings, payments, refunds, commission and reports pages are still skeletons.
+- Still skeletons (`ComingSoon`): owner earnings and payouts, admin payments, refunds, commission and reports (all wait for payment-service), and owner and admin settings (no backend defined).
 
 ### Before this is shown to anyone outside the team
 - `admin` / `admin` holds the ADMIN role and is reachable on the public tunnel.

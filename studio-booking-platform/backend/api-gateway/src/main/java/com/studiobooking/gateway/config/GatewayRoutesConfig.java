@@ -18,13 +18,15 @@ public class GatewayRoutesConfig {
                         .path("/api/v1/studios/**", "/api/v1/owner/studios/**",
                                 "/api/v1/categories/**", "/api/v1/amenities/**",
                                 "/api/v1/admin/studios/**", "/api/v1/admin/categories/**",
-                                "/api/v1/admin/amenities/**",
+                                "/api/v1/admin/amenities/**", "/api/v1/admin/reviews/**",
+                                "/api/v1/users/me/favorites/**",
                                 // Pricing, availability rules and booking settings live under /owner/studios/{id}/.
                                 // Only removing a blocked period has its own path (PDF 8.3).
                                 "/api/v1/owner/blocked-slots/**")
                         .uri("lb://studio-service"))
                 .route("booking-service", r -> r
                         .path("/api/v1/bookings/**", "/api/v1/owner/bookings/**", "/api/v1/users/me/bookings",
+                                "/api/v1/users/me/notifications/**",
                                 "/api/v1/admin/bookings/**",
                                 // Planned: owner dashboard metrics and calendar are built from bookings.
                                 "/api/v1/owner/dashboard", "/api/v1/owner/calendar")

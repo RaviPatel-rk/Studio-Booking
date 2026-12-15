@@ -41,3 +41,39 @@
 .catalog-row:last-child { border-bottom: 0; }
 .catalog-form { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start; margin-bottom: var(--space-4); }
 .catalog-form .field { flex: 1; min-width: 200px; margin-bottom: 0; }
+
+/* Ratings, reviews, favorites and equipment */
+.stars { display: inline-flex; align-items: center; gap: 2px; }
+.star { color: var(--ink-200); font-size: 1.05rem; line-height: 1; }
+.star-on { color: #e0a526; }
+.star-btn { background: none; border: 0; padding: 0 1px; cursor: pointer; font-size: 1.6rem; }
+.star-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
+.stars-text { margin-left: var(--space-2); font-size: 0.85rem; color: var(--ink-600); }
+.detail-rating { margin: var(--space-2) 0 var(--space-3); }
+.studio-card-rating { margin: 0 0 var(--space-1); }
+
+.review-summary { margin: 0 0 var(--space-4); }
+.review-list { list-style: none; margin: 0; padding: 0; }
+.review { padding: var(--space-4) 0; border-bottom: var(--border); }
+.review:last-child { border-bottom: 0; }
+.review-comment { margin: var(--space-2) 0 0; }
+.review-form { margin-bottom: var(--space-5); padding-bottom: var(--space-4); border-bottom: var(--border); }
+
+.studio-card-media .favorite-btn { position: absolute; top: var(--space-2); right: var(--space-2); z-index: 2; }
+.favorite-btn {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  border: var(--border);
+  background: var(--paper);
+  color: var(--ink-600);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.favorite-btn:hover:not(:disabled) { color: #c0392b; }
+.favorite-btn:disabled { opacity: 0.6; cursor: wait; }
+.favorite-on { color: #c0392b; }
+
+.equipment-row { margin-bottom: var(--space-3); }
+.equipment-row .input { flex: 1; min-width: 160px; }

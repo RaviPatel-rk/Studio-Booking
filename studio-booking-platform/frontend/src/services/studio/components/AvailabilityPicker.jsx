@@ -13,6 +13,12 @@ import { formatDuration, formatPrice, formatSlotTime } from '@/shared/utils/form
 import { publicStudioApi } from '../api/publicStudioApi';
 
 const MAX_DURATION_MINUTES = 12 * 60;
+/** Same limit as the backend (CreateMultiHoldRequest). */
+const MAX_SLOTS = 10;
+
+function overlaps(a, b) {
+  return new Date(a.startTime) < new Date(b.endTime) && new Date(b.startTime) < new Date(a.endTime);
+}
 
 /** Today's date as "YYYY-MM-DD" on the studio's own clock, which is what the backend expects. */
 function todayIn(timezone) {
@@ -30,8 +36,10 @@ function durationOptions(settings) {
 
 /**
  * The sticky booking card: price, the free slots for one day, and the button
- * that holds a slot. Picking a slot and pressing Book is two clicks; payment on
- * the checkout page is the third.
+ * that holds the chosen slots. Click a slot to add it, click again to remove it.
+ * Slots can come from different days and lengths, up to MAX_SLOTS, as long as they
+ * do not overlap. Pressing Book holds them all in one call (all or none) and opens
+ * the checkout page, where they are paid together.
  *
  * Date and length are seeded from the ?date= and ?hours= a search carries over,
  * so someone arriving from the landing page lands on the right day already.
@@ -53,7 +61,7 @@ export default function AvailabilityPicker({ studio }) {
     if (wanted && wanted >= minDurationMinutes && wanted % slotIntervalMinutes === 0) return wanted;
     return minDurationMinutes;
   });
-  const [chosenStart, setChosenStart] = useState('');
+  const [chosen, setChosen] = useState([]); // slots as the availability endpoint returns them
   const [calendarOpen, setCalendarOpen] = useState(false);
   const closeCalendar = useCallback(() => setCalendarOpen(false), []);
   const calendarRef = useClickOutside(calendarOpen, closeCalendar);
@@ -63,31 +71,42 @@ export default function AvailabilityPicker({ studio }) {
     [studio.id, date, duration],
   );
 
-  const chosenSlot = data?.slots.find((slot) => slot.startTime === chosenStart);
+  const total = chosen.reduce((sum, slot) => sum + (slot.price || 0), 0);
 
-  const { submit: bookSlot, submitting: booking, error: bookingError } = useSubmit(async () => {
+  const { submit: bookSlots, submitting: booking, error: bookingError } = useSubmit(async () => {
     if (!isLoggedIn) {
       navigate('/login', { state: { from: location } });
       return;
     }
-    const hold = await bookingApi.createHold({
-      studioId: studio.id,
-      startTime: chosenSlot.startTime,
-      endTime: chosenSlot.endTime,
-    });
-    navigate(`/checkout/${hold.id}`);
+    const slots = chosen.map(({ startTime, endTime }) => ({ startTime, endTime }));
+    const holds = slots.length === 1
+      ? [await bookingApi.createHold({ studioId: studio.id, ...slots[0] })]
+      : await bookingApi.createHolds({ studioId: studio.id, slots });
+    navigate(`/checkout/${holds.map((hold) => hold.id).join(',')}`);
   });
+
+  function toggle(slot) {
+    setChosen((current) =>
+      current.some((item) => item.startTime === slot.startTime)
+        ? current.filter((item) => item.startTime !== slot.startTime)
+        : [...current, slot].sort((a, b) => new Date(a.startTime) - new Date(b.startTime)),
+    );
+  }
+
+  /** A slot cannot be added when it overlaps one already chosen, or when the limit is reached. */
+  function blocked(slot) {
+    if (chosen.some((item) => item.startTime === slot.startTime)) return false;
+    return chosen.length >= MAX_SLOTS || chosen.some((item) => overlaps(item, slot));
+  }
 
   function changeDate(next) {
     if (!next) return;
     setDate(next);
-    setChosenStart('');
     setCalendarOpen(false);
   }
 
   function changeDuration(event) {
     setDuration(Number(event.target.value));
-    setChosenStart('');
   }
 
   return (
@@ -143,8 +162,10 @@ export default function AvailabilityPicker({ studio }) {
               <button
                 key={slot.startTime}
                 type="button"
-                className={chosenStart === slot.startTime ? 'slot slot-chosen' : 'slot'}
-                onClick={() => setChosenStart(slot.startTime)}
+                className={chosen.some((item) => item.startTime === slot.startTime) ? 'slot slot-chosen' : 'slot'}
+                disabled={blocked(slot)}
+                aria-pressed={chosen.some((item) => item.startTime === slot.startTime)}
+                onClick={() => toggle(slot)}
               >
                 <span>
                   {formatSlotTime(slot.startTime)} to {formatSlotTime(slot.endTime)}
@@ -156,20 +177,48 @@ export default function AvailabilityPicker({ studio }) {
         )}
       </DataState>
 
+      {chosen.length > 0 && (
+        <div className="chosen-slots mt-4">
+          <div className="chosen-slots-head">
+            <strong>
+              {chosen.length} {chosen.length === 1 ? 'slot' : 'slots'} selected
+            </strong>
+            <button type="button" className="link-button" onClick={() => setChosen([])}>
+              Clear
+            </button>
+          </div>
+          <ul>
+            {chosen.map((slot) => (
+              <li key={slot.startTime}>
+                <span>
+                  {slot.startTime.slice(0, 10)} · {formatSlotTime(slot.startTime)} to {formatSlotTime(slot.endTime)}
+                </span>
+                <span>
+                  {slot.price !== null && formatPrice(slot.price)}{' '}
+                  <button type="button" className="link-button" aria-label="Remove slot" onClick={() => toggle(slot)}>
+                    ×
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="mt-4">
         <Alert type="error" message={bookingError} />
-        <Button block size="lg" onClick={() => bookSlot()} disabled={booking || !chosenSlot}>
+        <Button block size="lg" onClick={() => bookSlots()} disabled={booking || chosen.length === 0}>
           {booking
-            ? 'Holding your slot…'
-            : !chosenSlot
+            ? 'Holding your slots…'
+            : chosen.length === 0
               ? 'Select a slot'
               : isLoggedIn
-                ? `Book · ${formatPrice(chosenSlot.price)}`
+                ? `Book ${chosen.length === 1 ? '' : `${chosen.length} slots `}· ${formatPrice(total)}`
                 : 'Log in to book'}
         </Button>
         <p className="booking-note">
           <span>🔒</span>
-          <span>Your slot is held while you pay. Nothing is charged until you confirm.</span>
+          <span>Your slots are held while you pay. Nothing is charged until you confirm.</span>
         </p>
       </div>
 

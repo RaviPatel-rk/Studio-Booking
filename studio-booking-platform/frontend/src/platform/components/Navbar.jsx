@@ -7,6 +7,7 @@ import { DISTRICTS, ROLES } from '@/shared/constants';
 import { useClickOutside } from '@/shared/hooks/useClickOutside';
 import { useLocationPreference } from '@/shared/hooks/useLocationPreference';
 import { useAuth } from '@/services/auth/context/AuthContext';
+import NotificationBell from '@/services/booking/components/NotificationBell';
 
 /** Always-visible belt selector, the way travel and ticketing sites in India do it. */
 function LocationControl() {
@@ -115,6 +116,11 @@ export default function Navbar() {
                 My bookings
               </NavLink>
             )}
+            {isLoggedIn && (
+              <NavLink to="/account/favorites" className={linkClass}>
+                Saved
+              </NavLink>
+            )}
             {hasRole(ROLES.OWNER) && (
               <NavLink to="/owner/dashboard" className={linkClass}>
                 Owner dashboard
@@ -130,6 +136,7 @@ export default function Navbar() {
           <div className="navbar-actions">
             {isLoggedIn ? (
               <>
+                <NotificationBell />
                 <Link to="/account/profile" className="navbar-user">
                   {user.name}
                 </Link>

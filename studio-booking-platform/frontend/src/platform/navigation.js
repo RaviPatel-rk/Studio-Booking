@@ -21,6 +21,7 @@ export const ADMIN_MENU = [
   { to: '/admin/payments', label: 'Payments' },
   { to: '/admin/refunds', label: 'Refunds' },
   { to: '/admin/categories', label: 'Categories' },
+  { to: '/admin/reviews', label: 'Reviews' },
   { to: '/admin/commission', label: 'Commission' },
   { to: '/admin/reports', label: 'Reports' },
   { to: '/admin/settings', label: 'Settings' },

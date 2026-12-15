@@ -7,6 +7,7 @@ import { ownerStudioApi } from '../api/ownerStudioApi';
 import AvailabilityRulesPanel from '../components/AvailabilityRulesPanel';
 import BlockedSlotsPanel from '../components/BlockedSlotsPanel';
 import BookingSettingsPanel from '../components/BookingSettingsPanel';
+import EquipmentPanel from '../components/EquipmentPanel';
 import PricingPanel from '../components/PricingPanel';
 
 /**
@@ -33,6 +34,9 @@ export default function StudioSchedulePage() {
           </div>
           <div className="mt-5">
             <AvailabilityRulesPanel studioId={studio.id} />
+          </div>
+          <div className="mt-5">
+            <EquipmentPanel studioId={studio.id} />
           </div>
           <div className="mt-5">
             <BlockedSlotsPanel studioId={studio.id} timezone={studio.timezone} />

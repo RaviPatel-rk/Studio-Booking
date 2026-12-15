@@ -1,15 +1,26 @@
 package com.studiobooking.booking.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.studiobooking.booking.client.StudioClient;
+import com.studiobooking.booking.client.UserClient;
 import com.studiobooking.booking.dto.BookingResponse;
 import com.studiobooking.booking.dto.BusyRange;
+import com.studiobooking.booking.dto.CancellationPreview;
 import com.studiobooking.booking.dto.CreateHoldRequest;
+import com.studiobooking.booking.dto.CreateMultiHoldRequest;
+import com.studiobooking.booking.dto.InvoiceResponse;
 import com.studiobooking.booking.dto.PageResponse;
 import com.studiobooking.booking.dto.StudioQuote;
 import com.studiobooking.booking.entity.Booking;
@@ -46,19 +57,24 @@ public class BookingService {
 
     private final BookingRepository bookingRepository;
     private final StudioClient studioClient;
+    private final UserClient userClient;
+    private final NotificationService notifications;
     private final Clock clock;
     private final int holdMinutes;
     private final int paymentWindowMinutes;
     private final int maxOpenHolds;
     private final boolean testPaymentEnabled;
 
-    public BookingService(BookingRepository bookingRepository, StudioClient studioClient, Clock clock,
+    public BookingService(BookingRepository bookingRepository, StudioClient studioClient, UserClient userClient,
+                          NotificationService notifications, Clock clock,
                           @Value("${app.booking.hold-minutes:10}") int holdMinutes,
                           @Value("${app.booking.payment-window-minutes:15}") int paymentWindowMinutes,
                           @Value("${app.booking.max-open-holds:3}") int maxOpenHolds,
                           @Value("${app.booking.test-payment-enabled:false}") boolean testPaymentEnabled) {
         this.bookingRepository = bookingRepository;
         this.studioClient = studioClient;
+        this.userClient = userClient;
+        this.notifications = notifications;
         this.clock = clock;
         this.holdMinutes = holdMinutes;
         this.paymentWindowMinutes = paymentWindowMinutes;
@@ -84,13 +100,46 @@ public class BookingService {
 
         // Holds that ran out but were not yet swept must not block this request.
         expireOverdue(now);
+        checkOpenHolds(customerId, 1);
+        return holdSlot(customerId, request.studioId(), start, end, now);
+    }
 
-        if (bookingRepository.countByCustomerIdAndStatusIn(customerId, UNPAID) >= maxOpenHolds) {
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
-                    "You already have " + maxOpenHolds + " bookings waiting for payment. Pay or cancel one first.");
+    /**
+     * Holds several slots of one studio at once. It runs in one transaction, so if any slot is taken or invalid
+     * nothing is held. The open-hold limit counts all the new slots.
+     */
+    @Transactional
+    public List<BookingResponse> createHolds(Long customerId, CreateMultiHoldRequest request) {
+        log.info("BookingService: createHolds initiated - customerId={}, studioId={}, slots={}",
+                customerId, request.studioId(), request.slots().size());
+        Instant now = clock.instant();
+        for (CreateMultiHoldRequest.Slot slot : request.slots()) {
+            if (!slot.endTime().toInstant().isAfter(slot.startTime().toInstant())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "endTime must be after startTime");
+            }
+            if (!slot.startTime().toInstant().isAfter(now)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "startTime must be in the future");
+            }
         }
+        expireOverdue(now);
+        checkOpenHolds(customerId, request.slots().size());
+        return request.slots().stream()
+                .map(slot -> holdSlot(customerId, request.studioId(), slot.startTime().toInstant(),
+                        slot.endTime().toInstant(), now))
+                .toList();
+    }
 
-        StudioQuote quote = studioClient.quote(request.studioId(), start, end);
+    private void checkOpenHolds(Long customerId, int adding) {
+        long open = bookingRepository.countByCustomerIdAndStatusIn(customerId, UNPAID);
+        if (open + adding > maxOpenHolds) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "You can have at most " + maxOpenHolds + " bookings waiting for payment (you have " + open
+                            + "). Pay or cancel one first.");
+        }
+    }
+
+    private BookingResponse holdSlot(Long customerId, Long studioId, Instant start, Instant end, Instant now) {
+        StudioQuote quote = studioClient.quote(studioId, start, end);
         if (quote.ownerId().equals(customerId)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "You cannot book your own studio");
         }
@@ -147,9 +196,67 @@ public class BookingService {
         } else {
             throw notFound();
         }
+        boolean wasCancelled = booking.getStatus() == BookingStatus.CANCELLED;
         booking.cancel(by, trimToNull(reason), clock.instant());
+        if (!wasCancelled) {
+            notifyCancelled(booking, by);
+        }
         log.info("BookingService: booking cancelled successfully - bookingId={}, cancelledBy={}", id, by);
         return BookingResponse.from(booking);
+    }
+
+    /**
+     * What a cancellation now would refund, for the cancel dialog. The caller must be allowed to see the booking.
+     * Nothing is refunded automatically until payment-service exists.
+     */
+    @Transactional(readOnly = true)
+    public CancellationPreview cancellationPreview(Long id, Long userId, boolean admin) {
+        Booking booking = find(id);
+        boolean byCustomer = userId.equals(booking.getCustomerId());
+        if (!admin && !byCustomer && !userId.equals(booking.getOwnerId())) {
+            throw notFound();
+        }
+        long hours = Duration.between(clock.instant(), booking.getStartTime()).toHours();
+        int percent;
+        if (!byCustomer || admin) {
+            percent = 100; // the owner or an admin cancels: the customer gets everything back
+        } else if (hours > 48) {
+            percent = 100;
+        } else if (hours >= 24) {
+            percent = 50;
+        } else {
+            percent = 0;
+        }
+        // Only a confirmed or completed booking has been paid for.
+        boolean paid = booking.getStatus() == BookingStatus.CONFIRMED || booking.getStatus() == BookingStatus.COMPLETED;
+        BigDecimal amount = paid
+                ? booking.getTotalAmount().multiply(BigDecimal.valueOf(percent)).divide(BigDecimal.valueOf(100), 2,
+                        RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(2);
+        return new CancellationPreview(hours, percent, amount, booking.getCurrency(),
+                "More than 48 hours before the start: 100%. 24 to 48 hours: 50%. Under 24 hours: 0%. "
+                        + "If the owner cancels: 100%.");
+    }
+
+    /** A receipt for a confirmed or completed booking. The customer, the studio's owner and an admin may read it. */
+    @Transactional(readOnly = true)
+    public InvoiceResponse invoice(Long id, Long userId, boolean admin) {
+        Booking booking = find(id);
+        if (!admin && !userId.equals(booking.getCustomerId()) && !userId.equals(booking.getOwnerId())) {
+            throw notFound();
+        }
+        if (booking.getStatus() != BookingStatus.CONFIRMED && booking.getStatus() != BookingStatus.COMPLETED) {
+            throw new ApiException(HttpStatus.CONFLICT, "An invoice exists only for a confirmed or completed booking");
+        }
+        BookingResponse response = BookingResponse.from(booking);
+        Map<Long, String> names = userClient.names(new HashSet<>(List.of(booking.getCustomerId(), booking.getOwnerId())));
+        Instant issued = booking.getConfirmedAt() != null ? booking.getConfirmedAt() : booking.getCreatedAt();
+        return new InvoiceResponse(String.format("INV-%06d", booking.getId()),
+                issued.atZone(ZoneId.of(booking.getTimezone())).toOffsetDateTime(), booking.getId(),
+                booking.getStudioName(), names.get(booking.getCustomerId()), names.get(booking.getOwnerId()),
+                response.startTime(), response.endTime(),
+                Duration.between(booking.getStartTime(), booking.getEndTime()).toMinutes(), booking.getTimezone(),
+                booking.getTotalAmount(), booking.getCurrency(), booking.getStatus());
     }
 
     /**
@@ -172,7 +279,11 @@ public class BookingService {
                 && booking.getHoldExpiresAt().isBefore(now)) {
             throw new ApiException(HttpStatus.CONFLICT, "The hold has expired. Please pick the slot again.");
         }
+        boolean wasConfirmed = booking.getStatus() == BookingStatus.CONFIRMED;
         booking.confirm(now);
+        if (!wasConfirmed) {
+            notifyConfirmed(booking);
+        }
         log.info("BookingService: confirmed booking without payment successfully - bookingId={}", id);
         return BookingResponse.from(booking);
     }
@@ -182,10 +293,10 @@ public class BookingService {
     @Transactional(readOnly = true)
     public PageResponse<BookingResponse> listForOwner(Long ownerId, BookingStatus status, Long studioId,
                                                       OffsetDateTime from, OffsetDateTime to, int page, int size) {
-        return PageResponse.from(bookingRepository.findAll(
+        return withNames(PageResponse.from(bookingRepository.findAll(
                 BookingSpecs.forOwner(ownerId, status, studioId,
                         from == null ? null : from.toInstant(), to == null ? null : to.toInstant()),
-                Paging.of(page, size, Sort.by(Sort.Direction.DESC, "startTime"))), BookingResponse::from);
+                Paging.of(page, size, Sort.by(Sort.Direction.DESC, "startTime"))), BookingResponse::from));
     }
 
     @Transactional
@@ -194,7 +305,13 @@ public class BookingService {
         if (!ownerId.equals(booking.getOwnerId())) {
             throw notFound();
         }
+        boolean wasCompleted = booking.getStatus() == BookingStatus.COMPLETED;
         booking.complete(clock.instant());
+        if (!wasCompleted) {
+            notifications.send(booking.getCustomerId(), "BOOKING_COMPLETED", "How was your session?",
+                    "Your booking at " + booking.getStudioName() + " is completed. You can now leave a review.",
+                    booking.getId());
+        }
         return BookingResponse.from(booking);
     }
 
@@ -203,8 +320,8 @@ public class BookingService {
     @Transactional(readOnly = true)
     public PageResponse<BookingResponse> listForAdmin(BookingStatus status, Long studioId, Long customerId,
                                                       int page, int size) {
-        return PageResponse.from(bookingRepository.findAll(BookingSpecs.forAdmin(status, studioId, customerId),
-                Paging.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))), BookingResponse::from);
+        return withNames(PageResponse.from(bookingRepository.findAll(BookingSpecs.forAdmin(status, studioId, customerId),
+                Paging.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))), BookingResponse::from));
     }
 
     // ---- used by payment-service (internal endpoints) ----
@@ -224,7 +341,11 @@ public class BookingService {
     public BookingResponse confirm(Long id) {
         log.info("BookingService: confirm initiated - bookingId={}", id);
         Booking booking = lock(id);
+        boolean wasConfirmed = booking.getStatus() == BookingStatus.CONFIRMED;
         booking.confirm(clock.instant());
+        if (!wasConfirmed) {
+            notifyConfirmed(booking);
+        }
         log.info("BookingService: bookingId={} confirmed successfully with payment", id);
         return BookingResponse.from(booking);
     }
@@ -250,15 +371,72 @@ public class BookingService {
     /** Cancels unpaid bookings whose hold has run out. Called by the scheduler and before each new hold. */
     @Transactional
     public int expireOverdue(Instant now) {
+        // Read who is affected first: the bulk update below does not load the bookings.
+        List<Booking> overdue = bookingRepository.findOverdueUnpaid(UNPAID, now);
         int count = bookingRepository.cancelExpired(now, BookingStatus.CANCELLED, CancelledBy.SYSTEM,
                 "Payment not completed in time", UNPAID);
+        for (Booking booking : overdue) {
+            notifications.send(booking.getCustomerId(), "BOOKING_EXPIRED", "Booking released",
+                    "Your hold for " + booking.getStudioName() + " ran out because payment was not completed in time.",
+                    booking.getId());
+        }
         if (count > 0) {
             log.info("Cancelled {} expired booking hold(s)", count);
         }
         return count;
     }
 
+    /** Reminder for bookings that start within the next {@code hoursAhead} hours. Sent once per person. */
+    @Transactional
+    public int sendReminders(Instant now, int hoursAhead) {
+        int sent = 0;
+        for (Booking booking : bookingRepository.findConfirmedStartingBetween(BookingStatus.CONFIRMED, now,
+                now.plus(Duration.ofHours(hoursAhead)))) {
+            String when = booking.getStartTime().atZone(ZoneId.of(booking.getTimezone()))
+                    .format(DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm"));
+            for (Long userId : new HashSet<>(List.of(booking.getCustomerId(), booking.getOwnerId()))) {
+                if (!notifications.alreadySent(userId, booking.getId(), "BOOKING_REMINDER")) {
+                    notifications.send(userId, "BOOKING_REMINDER", "Booking reminder",
+                            booking.getStudioName() + " is booked on " + when + " (" + booking.getTimezone() + ").",
+                            booking.getId());
+                    sent++;
+                }
+            }
+        }
+        return sent;
+    }
+
     // ---- helpers ----
+
+    private PageResponse<BookingResponse> withNames(PageResponse<BookingResponse> page) {
+        Set<Long> ids = new HashSet<>();
+        page.content().forEach(b -> {
+            ids.add(b.customerId());
+            ids.add(b.ownerId());
+        });
+        Map<Long, String> names = userClient.names(ids);
+        return new PageResponse<>(page.content().stream().map(b -> b.withNames(names)).toList(), page.page(),
+                page.size(), page.totalElements(), page.totalPages());
+    }
+
+    private void notifyConfirmed(Booking booking) {
+        notifications.send(booking.getCustomerId(), "BOOKING_CONFIRMED", "Booking confirmed",
+                "Your booking at " + booking.getStudioName() + " is confirmed.", booking.getId());
+        notifications.send(booking.getOwnerId(), "NEW_BOOKING", "New booking",
+                "A new booking was confirmed for " + booking.getStudioName() + ".", booking.getId());
+    }
+
+    /** Tells the other side. The one who cancelled already knows. */
+    private void notifyCancelled(Booking booking, CancelledBy by) {
+        String text = "The booking at " + booking.getStudioName() + " was cancelled.";
+        if (by != CancelledBy.CUSTOMER) {
+            notifications.send(booking.getCustomerId(), "BOOKING_CANCELLED", "Booking cancelled", text,
+                    booking.getId());
+        }
+        if (by != CancelledBy.OWNER) {
+            notifications.send(booking.getOwnerId(), "BOOKING_CANCELLED", "Booking cancelled", text, booking.getId());
+        }
+    }
 
     private Booking find(Long id) {
         return bookingRepository.findById(id).orElseThrow(BookingService::notFound);

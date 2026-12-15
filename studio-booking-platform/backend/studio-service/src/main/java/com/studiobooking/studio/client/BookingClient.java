@@ -3,11 +3,14 @@ package com.studiobooking.studio.client;
 import java.time.Instant;
 import java.util.List;
 
+import com.studiobooking.studio.exception.ApiException;
 import com.studiobooking.studio.util.TimeRange;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -41,6 +44,29 @@ public class BookingClient {
         } catch (RestClientException e) {
             log.warn("booking-service not reachable, showing slots without existing bookings: {}", e.getMessage());
             return List.of();
+        }
+    }
+
+    /**
+     * One booking, used to check that a review comes from the customer of a completed booking. Unlike busyRanges,
+     * a failure is not hidden: the review is refused (404 for an unknown booking, 503 if booking-service is down).
+     */
+    public BookingInfo getBooking(Long bookingId) {
+        try {
+            BookingInfo info = restClient.get()
+                    .uri("/internal/v1/bookings/{id}", bookingId)
+                    .retrieve()
+                    .body(BookingInfo.class);
+            if (info == null) {
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Booking service returned no answer");
+            }
+            return info;
+        } catch (HttpClientErrorException.NotFound e) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Booking not found");
+        } catch (RestClientException e) {
+            log.warn("booking-service call failed: {}", e.getMessage());
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Booking service is not available, please try again shortly");
         }
     }
 }

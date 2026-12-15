@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.studiobooking.studio.dto.EquipmentDto;
 import com.studiobooking.studio.dto.PageResponse;
 import com.studiobooking.studio.dto.PricingResponse;
 import com.studiobooking.studio.dto.StudioDetail;
@@ -21,6 +22,7 @@ import com.studiobooking.studio.entity.StudioImage;
 import com.studiobooking.studio.entity.StudioStatus;
 import com.studiobooking.studio.exception.ApiException;
 import com.studiobooking.studio.repository.PricingRuleRepository;
+import com.studiobooking.studio.repository.StudioEquipmentRepository;
 import com.studiobooking.studio.repository.StudioImageRepository;
 import com.studiobooking.studio.repository.StudioRepository;
 import com.studiobooking.studio.util.Paging;
@@ -42,8 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
  * What guests and customers see. Only studios the owner has published (ACTIVE) and an admin has approved are
  * visible; anything else is reported as "not found".
  *
- * Not available yet because the data does not exist: rating and popularity sort, and the availability
- * filter (reviews and bookings are later sprints). Sorting by price is not done either.
+ * Sorting: newest, name, rating (best rated first). Not available: sorting by price and the availability filter.
  */
 @Service
 public class PublicStudioService {
@@ -51,12 +52,15 @@ public class PublicStudioService {
     private final StudioRepository studioRepository;
     private final PricingRuleRepository pricingRuleRepository;
     private final StudioImageRepository studioImageRepository;
+    private final StudioEquipmentRepository equipmentRepository;
 
     public PublicStudioService(StudioRepository studioRepository, PricingRuleRepository pricingRuleRepository,
-                               StudioImageRepository studioImageRepository) {
+                               StudioImageRepository studioImageRepository,
+                               StudioEquipmentRepository equipmentRepository) {
         this.studioRepository = studioRepository;
         this.pricingRuleRepository = pricingRuleRepository;
         this.studioImageRepository = studioImageRepository;
+        this.equipmentRepository = equipmentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -68,7 +72,8 @@ public class PublicStudioService {
         Sort order = switch (sort == null ? "newest" : sort.toLowerCase()) {
             case "newest" -> Sort.by(Sort.Direction.DESC, "createdAt");
             case "name" -> Sort.by(Sort.Direction.ASC, "name");
-            default -> throw new ApiException(HttpStatus.BAD_REQUEST, "sort must be 'newest' or 'name'");
+            case "rating" -> Sort.by(Sort.Direction.DESC, "avgRating").and(Sort.by(Sort.Direction.DESC, "reviewCount"));
+            default -> throw new ApiException(HttpStatus.BAD_REQUEST, "sort must be 'newest', 'name' or 'rating'");
         };
         Specification<Studio> spec = visible(q, city, category, minCapacity, minPrice, maxPrice, amenityIds);
         var result = studioRepository.findAll(spec, Paging.of(page, size, order));
@@ -87,7 +92,10 @@ public class PublicStudioService {
     @Transactional(readOnly = true)
     public StudioDetail get(String idOrSlug) {
         Studio studio = findVisible(idOrSlug);
-        return StudioDetail.from(studio, PricingResponse.of(pricingRuleRepository.findByStudioId(studio.getId())));
+        List<EquipmentDto> equipment = equipmentRepository.findByStudioIdOrderByIdAsc(studio.getId()).stream()
+                .map(EquipmentDto::from).toList();
+        return StudioDetail.from(studio, PricingResponse.of(pricingRuleRepository.findByStudioId(studio.getId())),
+                equipment);
     }
 
     /** Serves binary image content stored in the database as BLOB. */

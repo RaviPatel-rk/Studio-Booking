@@ -4,7 +4,12 @@ import RequireAuth from '@/services/auth/components/RequireAuth';
 import { accountRoutes, authAdminRoutes, authPublicRoutes } from '@/services/auth/routes';
 import { bookingAdminRoutes, bookingCustomerRoutes, bookingOwnerRoutes } from '@/services/booking/routes';
 import { paymentAdminRoutes, paymentOwnerRoutes } from '@/services/payment/routes';
-import { studioAdminRoutes, studioOwnerRoutes, studioPublicRoutes } from '@/services/studio/routes';
+import {
+  studioAdminRoutes,
+  studioCustomerRoutes,
+  studioOwnerRoutes,
+  studioPublicRoutes,
+} from '@/services/studio/routes';
 import AdminCommissionPage from './pages/AdminCommissionPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminReportsPage from './pages/AdminReportsPage';
@@ -42,6 +47,7 @@ export default function AppRoutes() {
         <Route element={<RequireAuth />}>
           {accountRoutes}
           {bookingCustomerRoutes}
+          {studioCustomerRoutes}
         </Route>
 
         {/* Studio owner dashboard */}

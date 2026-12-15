@@ -22,71 +22,121 @@ function useCountdown(isoString) {
   return { seconds, text: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` };
 }
 
+const UNPAID = ['HOLD', 'PENDING_PAYMENT'];
+
 /**
- * Route: /checkout/:bookingId - one page, one button. The slot is already held,
- * so paying is the only step left.
+ * Route: /checkout/:bookingId - one page, one button. The slots are already held,
+ * so paying is the only step left. The id may be one booking ("12") or several held
+ * together ("12,13,14"); they are shown, paid and released as a group.
  *
- * TESTING ONLY: "Pay" calls POST /bookings/{id}/test-pay, which confirms without
- * taking money and only answers while app.booking.test-payment-enabled=true.
+ * TESTING ONLY: "Pay" calls POST /bookings/{id}/test-pay for each booking, which confirms
+ * without taking money and only answers while app.booking.test-payment-enabled=true.
  * Replace with Razorpay when payment-service exists, and drop testPay.
  */
 export default function CheckoutPage() {
   const { bookingId } = useParams();
+  const ids = bookingId.split(',').filter(Boolean);
   const navigate = useNavigate();
-  const { data: booking, loading, error, reload } = useFetch(() => bookingApi.get(bookingId), [bookingId]);
-  const countdown = useCountdown(
-    booking?.status === 'HOLD' || booking?.status === 'PENDING_PAYMENT' ? booking.holdExpiresAt : null,
+  const { data: bookings, loading, error, reload } = useFetch(
+    () => Promise.all(ids.map((id) => bookingApi.get(id))),
+    [bookingId],
   );
 
+  const open = (bookings || []).filter((b) => UNPAID.includes(b.status));
+  // The group runs out when its earliest hold does.
+  const earliestExpiry = open.length
+    ? open.map((b) => b.holdExpiresAt).sort()[0]
+    : null;
+  const countdown = useCountdown(earliestExpiry);
+
   const { submit: cancel, submitting: cancelling, error: cancelError } = useSubmit(async () => {
-    await bookingApi.cancel(bookingId);
+    for (const booking of open) {
+      await bookingApi.cancel(booking.id);
+    }
     reload();
   });
 
   const { submit: pay, submitting: paying, error: payError } = useSubmit(async () => {
-    await bookingApi.testPay(bookingId);
-    navigate(`/booking/success/${bookingId}`);
+    try {
+      for (const booking of open) {
+        await bookingApi.testPay(booking.id);
+      }
+    } catch (failure) {
+      reload(); // some may already be confirmed: show what the server now says
+      throw failure;
+    }
+    navigate(`/booking/success/${ids.join(',')}`);
   });
 
-  const expired = booking && booking.status !== 'CONFIRMED' && countdown?.seconds === 0;
-  const payable = booking && (booking.status === 'HOLD' || booking.status === 'PENDING_PAYMENT') && !expired;
+  const expired = open.length > 0 && countdown?.seconds === 0;
+  const payable = open.length > 0 && !expired;
+  const total = (bookings || []).reduce((sum, b) => sum + Number(b.totalAmount), 0);
+  const payTotal = open.reduce((sum, b) => sum + Number(b.totalAmount), 0);
+  const first = bookings?.[0];
+  const many = (bookings || []).length > 1;
+  const allConfirmed = bookings?.length > 0 && bookings.every((b) => b.status === 'CONFIRMED');
+  const allCancelled = bookings?.length > 0 && bookings.every((b) => b.status === 'CANCELLED');
 
   return (
     <DataState loading={loading} error={error}>
-      {booking && (
+      {first && (
         <>
           <div className="page-header">
             <div className="page-header-text">
               <h1>Confirm and pay</h1>
-              <p>{booking.studioName}</p>
+              <p>
+                {first.studioName}
+                {many && ` · ${bookings.length} slots`}
+              </p>
             </div>
-            <StatusBadge value={booking.status} />
+            {!many && <StatusBadge value={first.status} />}
           </div>
 
           {countdown && !expired && (
             <div className="hold-banner">
-              <span>This slot is held for you. Finish payment to lock it in.</span>
+              <span>{many ? 'These slots are held for you.' : 'This slot is held for you.'} Finish payment to lock {many ? 'them' : 'it'} in.</span>
               <span className="hold-clock">{countdown.text}</span>
             </div>
           )}
           {expired && (
-            <Alert type="error" message="The hold ran out and the slot is free again. Pick a slot once more to continue." />
+            <Alert
+              type="error"
+              message="The hold ran out and the slots are free again. Pick your slots once more to continue."
+            />
           )}
-          {booking.status === 'CANCELLED' && <Alert type="info" message="This booking was cancelled." />}
-          {booking.status === 'CONFIRMED' && <Alert type="success" message="This booking is confirmed. See you on set." />}
+          {allCancelled && <Alert type="info" message={many ? 'These bookings were cancelled.' : 'This booking was cancelled.'} />}
+          {allConfirmed && (
+            <Alert type="success" message={many ? 'These bookings are confirmed. See you on set.' : 'This booking is confirmed. See you on set.'} />
+          )}
 
           <div className="checkout-layout mt-5">
             <div>
               <section className="card">
-                <h2 className="card-title">Your shoot</h2>
-                <dl className="detail-facts">
-                  <dt>Space</dt>
-                  <dd>{booking.studioName}</dd>
-                  <dt>Starts</dt>
-                  <dd>{formatDateTime(booking.startTime, booking.timezone)}</dd>
-                  <dt>Ends</dt>
-                  <dd>{formatDateTime(booking.endTime, booking.timezone)}</dd>
-                </dl>
+                <h2 className="card-title">{many ? 'Your shoots' : 'Your shoot'}</h2>
+                {bookings.map((booking) => (
+                  <dl key={booking.id} className="detail-facts">
+                    <dt>Space</dt>
+                    <dd>
+                      {booking.studioName}
+                      {many && (
+                        <>
+                          {' '}
+                          <StatusBadge value={booking.status} />
+                        </>
+                      )}
+                    </dd>
+                    <dt>Starts</dt>
+                    <dd>{formatDateTime(booking.startTime, booking.timezone)}</dd>
+                    <dt>Ends</dt>
+                    <dd>{formatDateTime(booking.endTime, booking.timezone)}</dd>
+                    {many && (
+                      <>
+                        <dt>Price</dt>
+                        <dd>{formatPrice(booking.totalAmount)}</dd>
+                      </>
+                    )}
+                  </dl>
+                ))}
               </section>
 
               <section className="card">
@@ -99,7 +149,7 @@ export default function CheckoutPage() {
                     />
                     <Alert type="error" message={cancelError || payError} />
                     <Button block size="lg" disabled={paying || cancelling} onClick={() => pay()}>
-                      {paying ? 'Confirming…' : `Pay ${formatPrice(booking.totalAmount)}`}
+                      {paying ? 'Confirming…' : `Pay ${formatPrice(payTotal)}`}
                     </Button>
                     <div className="pay-methods">
                       <span>Secured by</span>
@@ -109,13 +159,13 @@ export default function CheckoutPage() {
                     </div>
                     <div className="row mt-4">
                       <Button variant="ghost" size="sm" disabled={paying || cancelling} onClick={() => cancel()}>
-                        {cancelling ? 'Releasing…' : 'Release this slot'}
+                        {cancelling ? 'Releasing…' : many ? 'Release these slots' : 'Release this slot'}
                       </Button>
                     </div>
                   </>
                 ) : (
                   <p className="text-muted" style={{ marginBottom: 0 }}>
-                    There is nothing left to pay on this booking.{' '}
+                    There is nothing left to pay on {many ? 'these bookings' : 'this booking'}.{' '}
                     <Link to="/account/bookings">Go to my bookings</Link>
                   </p>
                 )}
@@ -127,8 +177,8 @@ export default function CheckoutPage() {
                 <h2 className="card-title">Price</h2>
                 <dl style={{ margin: 0 }}>
                   <div className="line-item">
-                    <dt>Space hire</dt>
-                    <dd>{formatPrice(booking.totalAmount)}</dd>
+                    <dt>{many ? `Space hire (${bookings.length} slots)` : 'Space hire'}</dt>
+                    <dd>{formatPrice(total)}</dd>
                   </div>
                   <div className="line-item">
                     <dt>Platform fee</dt>
@@ -136,7 +186,7 @@ export default function CheckoutPage() {
                   </div>
                   <div className="line-item line-total">
                     <dt>Total</dt>
-                    <dd>{formatPrice(booking.totalAmount)}</dd>
+                    <dd>{formatPrice(total)}</dd>
                   </div>
                 </dl>
 

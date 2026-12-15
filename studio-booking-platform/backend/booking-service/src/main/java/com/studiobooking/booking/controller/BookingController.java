@@ -2,12 +2,17 @@ package com.studiobooking.booking.controller;
 
 import com.studiobooking.booking.dto.BookingResponse;
 import com.studiobooking.booking.dto.CancelRequest;
+import com.studiobooking.booking.dto.CancellationPreview;
 import com.studiobooking.booking.dto.CreateHoldRequest;
+import com.studiobooking.booking.dto.CreateMultiHoldRequest;
+import com.studiobooking.booking.dto.InvoiceResponse;
 import com.studiobooking.booking.dto.PageResponse;
 import com.studiobooking.booking.entity.BookingStatus;
 import com.studiobooking.booking.security.CallerContext;
 import com.studiobooking.booking.service.BookingService;
 import jakarta.validation.Valid;
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,11 +46,36 @@ public class BookingController {
                 .body(service.createHold(CallerContext.userId(userId), request));
     }
 
+    /** Holds several slots of one studio, all or none. Body: studioId and slots[{startTime, endTime}], at most 10. */
+    @PostMapping("/bookings/hold/batch")
+    public ResponseEntity<List<BookingResponse>> holdMany(
+            @RequestHeader(value = USER_ID, required = false) String userId,
+            @Valid @RequestBody CreateMultiHoldRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.createHolds(CallerContext.userId(userId), request));
+    }
+
     @GetMapping("/bookings/{id}")
     public BookingResponse get(@RequestHeader(value = USER_ID, required = false) String userId,
                                @RequestHeader(value = USER_ROLES, required = false) String roles,
                                @PathVariable Long id) {
         return service.get(id, CallerContext.userId(userId), CallerContext.isAdmin(roles));
+    }
+
+    /** What cancelling now would refund (informational until payment-service exists). */
+    @GetMapping("/bookings/{id}/cancellation-preview")
+    public CancellationPreview cancellationPreview(@RequestHeader(value = USER_ID, required = false) String userId,
+                                                   @RequestHeader(value = USER_ROLES, required = false) String roles,
+                                                   @PathVariable Long id) {
+        return service.cancellationPreview(id, CallerContext.userId(userId), CallerContext.isAdmin(roles));
+    }
+
+    /** A receipt for a confirmed or completed booking. */
+    @GetMapping("/bookings/{id}/invoice")
+    public InvoiceResponse invoice(@RequestHeader(value = USER_ID, required = false) String userId,
+                                   @RequestHeader(value = USER_ROLES, required = false) String roles,
+                                   @PathVariable Long id) {
+        return service.invoice(id, CallerContext.userId(userId), CallerContext.isAdmin(roles));
     }
 
     /** The customer, the studio's owner or an admin. The reason is optional. */

@@ -17,9 +17,11 @@ import { useSeo } from '@/shared/hooks/useSeo';
 import { publicStudioApi } from '../api/publicStudioApi';
 import StudioCard from '../components/StudioCard';
 import { useCatalog } from '../hooks/useCatalog';
+import { useFavoriteIds } from '../hooks/useFavoriteIds';
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest first' },
+  { value: 'rating', label: 'Best rated' },
   { value: 'name', label: 'Name (A to Z)' },
 ];
 
@@ -27,8 +29,8 @@ const SORT_OPTIONS = [
  * Route: /studios - public search. Every filter lives in the URL, so a result
  * list can be linked, shared and reopened.
  *
- * Still waiting on the backend: sort by price, rating and availability filters
- * (no reviews or cross-studio availability search yet), and `space`, which has
+ * Still waiting on the backend: sort by price, the availability filter
+ * (no cross-studio availability search yet), and `space`, which has
  * no column on studio-service - see SPACE_TYPES.
  */
 export default function StudioSearchPage() {
@@ -37,6 +39,7 @@ export default function StudioSearchPage() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [whereOpen, setWhereOpen] = useState(false);
   const catalog = useCatalog();
+  const favoriteIds = useFavoriteIds();
   const { belt, choose } = useLocationPreference();
 
   const closeWhere = useCallback(() => setWhereOpen(false), []);
@@ -291,7 +294,7 @@ export default function StudioSearchPage() {
             <>
               <div className="studio-grid">
                 {data?.content.map((studio) => (
-                  <StudioCard key={studio.id} studio={studio} />
+                  <StudioCard key={studio.id} studio={studio} favorite={favoriteIds.includes(studio.id)} />
                 ))}
               </div>
               <Pagination

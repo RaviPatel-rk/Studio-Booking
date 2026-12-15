@@ -50,6 +50,15 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     BigDecimal sumAmountByOwnerAndStatusIn(@Param("ownerId") Long ownerId,
                                            @Param("statuses") Collection<BookingStatus> statuses);
 
+    /** Unpaid bookings whose hold has run out; read before they are cancelled so their customers can be told. */
+    @Query("select b from Booking b where b.status in :unpaid and b.holdExpiresAt < :now")
+    List<Booking> findOverdueUnpaid(@Param("unpaid") Collection<BookingStatus> unpaid, @Param("now") Instant now);
+
+    /** Bookings with this status that start between from and to, for the reminder job. */
+    @Query("select b from Booking b where b.status = :status and b.startTime > :from and b.startTime <= :to")
+    List<Booking> findConfirmedStartingBetween(@Param("status") BookingStatus status, @Param("from") Instant from,
+                                               @Param("to") Instant to);
+
     /** Cancels every unpaid booking whose hold has run out. Returns how many were cancelled. */
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)

@@ -7,37 +7,68 @@ import StatusBadge from '@/shared/components/StatusBadge';
 import { useFetch } from '@/shared/hooks/useFetch';
 import { formatDateTime, formatPrice } from '@/shared/utils/format';
 
-/** Route: /booking/success/:bookingId - shown after the booking is confirmed. */
+/** Route: /booking/success/:bookingId - shown after payment. The id may be several ("12,13") for a multi-slot booking. */
 export default function BookingSuccessPage() {
   const { bookingId } = useParams();
-  const { data: booking, loading, error } = useFetch(() => bookingApi.get(bookingId), [bookingId]);
+  const ids = bookingId.split(',').filter(Boolean);
+  const { data: bookings, loading, error } = useFetch(
+    () => Promise.all(ids.map((id) => bookingApi.get(id))),
+    [bookingId],
+  );
+
+  const many = (bookings || []).length > 1;
+  const allConfirmed = bookings?.length > 0 && bookings.every((b) => b.status === 'CONFIRMED');
+  const total = (bookings || []).reduce((sum, b) => sum + Number(b.totalAmount), 0);
 
   return (
     <DataState loading={loading} error={error}>
-      {booking && (
+      {bookings?.length > 0 && (
         <>
-          <PageHeader title="Booking confirmed" subtitle={booking.studioName}>
-            <StatusBadge value={booking.status} />
+          <PageHeader title={many ? 'Bookings confirmed' : 'Booking confirmed'} subtitle={bookings[0].studioName}>
+            {!many && <StatusBadge value={bookings[0].status} />}
           </PageHeader>
 
           <div className="card">
-            {booking.status === 'CONFIRMED' ? (
-              <Alert type="success" message="Your slot is booked." />
+            {allConfirmed ? (
+              <Alert type="success" message={many ? `Your ${bookings.length} slots are booked.` : 'Your slot is booked.'} />
             ) : (
-              <Alert type="warning" message="This booking is not confirmed yet." />
+              <Alert type="warning" message={many ? 'Some of these bookings are not confirmed yet.' : 'This booking is not confirmed yet.'} />
             )}
-            <dl className="detail-facts">
-              <dt>Booking</dt>
-              <dd>#{booking.id}</dd>
-              <dt>When</dt>
-              <dd>
-                {formatDateTime(booking.startTime, booking.timezone)} to {formatDateTime(booking.endTime, booking.timezone)}
-              </dd>
-              <dt>Price</dt>
-              <dd>{formatPrice(booking.totalAmount)}</dd>
-            </dl>
+            {bookings.map((booking) => (
+              <dl key={booking.id} className="detail-facts">
+                <dt>Booking</dt>
+                <dd>
+                  #{booking.id}
+                  {many && (
+                    <>
+                      {' '}
+                      <StatusBadge value={booking.status} />
+                    </>
+                  )}
+                </dd>
+                <dt>When</dt>
+                <dd>
+                  {formatDateTime(booking.startTime, booking.timezone)} to {formatDateTime(booking.endTime, booking.timezone)}
+                </dd>
+                <dt>Price</dt>
+                <dd>{formatPrice(booking.totalAmount)}</dd>
+                {many && (
+                  <>
+                    <dt>Details</dt>
+                    <dd>
+                      <Link to={`/account/bookings/${booking.id}`}>Booking details</Link>
+                    </dd>
+                  </>
+                )}
+              </dl>
+            ))}
+            {many && (
+              <p>
+                <strong>Total: {formatPrice(total)}</strong>
+              </p>
+            )}
             <div className="row mt-4">
-              <Link to={`/account/bookings/${booking.id}`}>Booking details</Link>
+              {!many && <Link to={`/account/bookings/${bookings[0].id}`}>Booking details</Link>}
               <Link to="/account/bookings">My bookings</Link>
             </div>
           </div>

@@ -1329,6 +1329,18 @@
 .slot-chosen { color: #fff; background: var(--brand-600); border-color: var(--brand-600); }
 .slot-chosen:hover { background: var(--brand-700); border-color: var(--brand-700); }
 .slot-price { font-size: 0.75rem; font-weight: 600; opacity: 0.8; }
+.slot:disabled { opacity: 0.4; cursor: not-allowed; background: var(--ink-100); border-color: var(--ink-100); }
+.slot:disabled:hover { background: var(--ink-100); border-color: var(--ink-100); }
+
+/* Several slots chosen at once */
+.chosen-slots { padding: var(--space-3); border: var(--border); border-radius: var(--radius); background: var(--brand-50); font-size: 0.88rem; }
+.chosen-slots-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-2); }
+.chosen-slots ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.chosen-slots li { display: flex; justify-content: space-between; gap: var(--space-2); }
+.link-button { padding: 0; border: 0; background: none; font: inherit; color: var(--brand-600); cursor: pointer; text-decoration: underline; }
+.link-button:hover { color: var(--brand-700); }
+
+
 
 /* 11. Gallery ---------------------------------------------------------------- */
 /* The mosaic adapts to how many photos exist so it never leaves a dead cell. */

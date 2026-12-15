@@ -1,19 +1,28 @@
 import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '@/services/auth/context/AuthContext';
 import DataState from '@/shared/components/DataState';
 import { useFetch } from '@/shared/hooks/useFetch';
 import { useSeo } from '@/shared/hooks/useSeo';
 import { DAY_NAMES, formatLocation, formatPrice, formatTime } from '@/shared/utils/format';
 import { publicStudioApi } from '../api/publicStudioApi';
+import { favoriteApi } from '../api/reviewApi';
 import AvailabilityPicker from '../components/AvailabilityPicker';
+import FavoriteButton from '../components/FavoriteButton';
 import ImageGallery from '../components/ImageGallery';
+import ReviewsSection from '../components/ReviewsSection';
+import StarRating from '../components/StarRating';
 
-/**
- * Route: /studios/:idOrSlug - public studio details.
- * Reviews and ratings are placeholders until that service exists.
- */
+/** Route: /studios/:idOrSlug - public studio details, with equipment, rating and reviews. */
 export default function StudioDetailPage() {
   const { idOrSlug } = useParams();
   const { data: studio, loading, error } = useFetch(() => publicStudioApi.getStudio(idOrSlug), [idOrSlug]);
+  const { isLoggedIn } = useAuth();
+  // Which hearts are filled. A guest has none; a failed call just leaves the heart empty.
+  const { data: favoriteIdsData } = useFetch(
+    () => (isLoggedIn ? favoriteApi.ids().catch(() => []) : Promise.resolve([])),
+    [isLoggedIn],
+  );
+  const favoriteIds = favoriteIdsData || [];
 
   const primaryImage = studio?.images?.find((image) => image.primary)?.imageUrl || studio?.images?.[0]?.imageUrl;
 
@@ -63,7 +72,19 @@ export default function StudioDetailPage() {
               <span>{studio.name}</span>
             </nav>
 
-            <h1 className="detail-title">{studio.name}</h1>
+            <div className="row row-between">
+              <h1 className="detail-title">{studio.name}</h1>
+              <FavoriteButton
+                key={favoriteIds.includes(studio.id) ? 'saved' : 'not-saved'}
+                studioId={studio.id}
+                initial={favoriteIds.includes(studio.id)}
+              />
+            </div>
+            <p className="detail-rating">
+              <a href="#reviews">
+                <StarRating value={studio.avgRating} count={studio.reviewCount} />
+              </a>
+            </p>
             <p className="detail-where">
               <span>
                 📍 {formatLocation(studio.addressLine1, studio.city, studio.state, studio.postalCode)}
@@ -131,6 +152,20 @@ export default function StudioDetailPage() {
                 </section>
               )}
 
+              {studio.equipment?.length > 0 && (
+                <section className="card">
+                  <h2 className="card-title">Equipment</h2>
+                  <ul className="detail-list">
+                    {studio.equipment.map((item) => (
+                      <li key={item.name}>
+                        {item.name}
+                        {item.description && <span className="text-muted"> - {item.description}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
               {studio.priceBands.length > 0 && (
                 <section className="card">
                   <h2 className="card-title">Rates through the day</h2>
@@ -154,10 +189,7 @@ export default function StudioDetailPage() {
                 </p>
               </section>
 
-              <div className="coming-soon mt-5">
-                <h3>Reviews</h3>
-                <p>Ratings from past shoots will show here once the reviews service is built.</p>
-              </div>
+              <ReviewsSection studio={studio} />
             </div>
 
             <aside className="booking-rail">

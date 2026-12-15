@@ -295,7 +295,7 @@ export default function OwnerBookingsPage() {
                     <tr>
                       <th>ID</th>
                       <th>Studio Name</th>
-                      <th>Customer ID</th>
+                      <th>Customer</th>
                       <th>Scheduled Date & Time</th>
                       <th>Earnings</th>
                       <th>Status</th>
@@ -307,7 +307,7 @@ export default function OwnerBookingsPage() {
                       <tr key={b.id}>
                         <td><strong>#{b.id}</strong></td>
                         <td>{b.studioName}</td>
-                        <td>User #{b.customerId}</td>
+                        <td>{b.customerName || `User #${b.customerId}`}</td>
                         <td>{formatDateTime(b.startTime, b.timezone)}</td>
                         <td><strong>{formatPrice(b.totalAmount)}</strong></td>
                         <td>

@@ -336,7 +336,6 @@ export default function OwnerDashboardPage() {
                   <h4>Owner Quick Action Links</h4>
                   <ul style={{ paddingLeft: '1.25rem', marginTop: '0.5rem', fontSize: '0.85rem', lineHeight: '1.75' }}>
                     <li><Link to="/owner/studios">Edit pricing rules & schedule</Link></li>
-                    <li><Link to="/owner/blocked-slots">View upcoming blocked slots</Link></li>
                     <li><Link to="/owner/calendar">See calendar booking grid</Link></li>
                   </ul>
                 </div>
