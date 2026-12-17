@@ -70,6 +70,28 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <!--
+                Hibernate bytecode enhancement: activates @Basic(fetch=LAZY) on plain fields
+                such as StudioImage.imageData (byte[] BYTEA). Without this, Hibernate silently
+                treats the annotation as EAGER and loads all image bytes on every studio list.
+            -->
+            <plugin>
+                <groupId>org.hibernate.orm.tooling</groupId>
+                <artifactId>hibernate-enhance-maven-plugin</artifactId>
+                <version>6.6.4.Final</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>enhance</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <enableLazyInitialization>true</enableLazyInitialization>
+                    <enableDirtyTracking>false</enableDirtyTracking>
+                    <enableAssociationManagement>false</enableAssociationManagement>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>

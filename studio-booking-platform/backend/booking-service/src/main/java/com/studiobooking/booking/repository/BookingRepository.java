@@ -59,6 +59,22 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     List<Booking> findConfirmedStartingBetween(@Param("status") BookingStatus status, @Param("from") Instant from,
                                                @Param("to") Instant to);
 
+    /**
+     * All five dashboard metrics for one owner in a single query.
+     * Returns a list with one Object[] row: [0]=upcomingConfirmed, [1]=awaitingPayment,
+     * [2]=completed, [3]=cancelled, [4]=earnings (BigDecimal or null).
+     * Using List<Object[]> avoids a NullPointerException / ArrayIndexOutOfBoundsException
+     * when the owner has no bookings (Hibernate returns an empty list, not null or a bare Object[]).
+     */
+    @Query("select "
+            + "  sum(case when b.status = 'CONFIRMED' and b.startTime > :now then 1 else 0 end), "
+            + "  sum(case when b.status = 'HOLD' or b.status = 'PENDING_PAYMENT' then 1 else 0 end), "
+            + "  sum(case when b.status = 'COMPLETED' then 1 else 0 end), "
+            + "  sum(case when b.status = 'CANCELLED' then 1 else 0 end), "
+            + "  sum(case when b.status = 'CONFIRMED' or b.status = 'COMPLETED' then b.totalAmount else 0 end) "
+            + "from Booking b where b.ownerId = :ownerId")
+    List<Object[]> dashboardStats(@Param("ownerId") Long ownerId, @Param("now") Instant now);
+
     /** Cancels every unpaid booking whose hold has run out. Returns how many were cancelled. */
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)

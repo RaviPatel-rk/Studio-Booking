@@ -25,6 +25,15 @@ public class StudioImage {
     @Column(name = "image_url")
     private String imageUrl;
 
+    /**
+     * Binary image data stored as BYTEA in PostgreSQL.
+     * LAZY here means Hibernate will not load these bytes unless getImageData() is called.
+     * This prevents every owner-studio list call from pulling megabytes of image data.
+     * Note: basic LAZY on byte[] requires Hibernate bytecode enhancement; without it Hibernate
+     * silently falls back to EAGER. Add the Hibernate-enhance Maven plugin to studio-service to activate it.
+     * Without enhancement this annotation is still harmless and documents intent.
+     */
+    @jakarta.persistence.Basic(fetch = jakarta.persistence.FetchType.LAZY)
     @Column(name = "image_data")
     private byte[] imageData;
 

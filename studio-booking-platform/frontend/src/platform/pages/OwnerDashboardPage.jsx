@@ -32,14 +32,15 @@ export default function OwnerDashboardPage() {
   // Fetch function
   const fetchDashboardData = async (isPoll = false) => {
     try {
-      const [dashboardStats, bookingsPage, studiosPage] = await Promise.all([
+      const [dashboardStats, bookingsPage, studiosCount] = await Promise.all([
         bookingApi.ownerDashboard(),
         bookingApi.listForOwner({ page: 0, size: 5 }),
-        ownerStudioApi.list({ size: 1 })
+        // count() is a single COUNT query with no image bytes — much cheaper than list({ size:1 })
+        ownerStudioApi.count(),
       ]);
 
       setStats(dashboardStats);
-      setStudiosCount(studiosPage.totalElements ?? 0);
+      setStudiosCount(studiosCount ?? 0);
 
       const bookingsList = bookingsPage.content || [];
       setRecentBookings(bookingsList);
@@ -95,9 +96,10 @@ export default function OwnerDashboardPage() {
   useEffect(() => {
     fetchDashboardData(false);
 
+    // 30s is fast enough for a dashboard. 10s fired three times per booking, loading all image blobs each time.
     const interval = setInterval(() => {
       fetchDashboardData(true);
-    }, 10000); // Poll every 10 seconds for real-time updates
+    }, 30000);
 
     return () => clearInterval(interval);
   }, []);

@@ -75,6 +75,12 @@ public class OwnerStudioService {
                 StudioResponse::from);
     }
 
+    /** Returns the total number of studios owned by this owner without loading any studio data. */
+    @Transactional(readOnly = true)
+    public long count(Long ownerId) {
+        return studioRepository.countByOwnerId(ownerId);
+    }
+
     @Transactional(readOnly = true)
     public StudioResponse get(Long ownerId, Long studioId) {
         return StudioResponse.from(findOwned(ownerId, studioId));

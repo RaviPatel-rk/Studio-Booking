@@ -2,6 +2,8 @@ import { apiClient, unwrap } from '@/shared/api/apiClient';
 
 /** Calls for studio owners: /api/v1/owner/studios/**. The gateway requires the OWNER role. */
 export const ownerStudioApi = {
+  /** Number of studios this owner has. Much cheaper than list() — no image bytes loaded. */
+  count: () => unwrap(apiClient.get('/owner/studios/count')),
   list: ({ page = 0, size = 20 } = {}) => unwrap(apiClient.get('/owner/studios', { params: { page, size } })),
   get: (id) => unwrap(apiClient.get(`/owner/studios/${id}`)),
   create: (body) => unwrap(apiClient.post('/owner/studios', body)),

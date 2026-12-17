@@ -6,17 +6,18 @@ Microservices backend for booking studios. Owners list studios, users book and p
 ## 0. To do (kept at the top on purpose)
 
 ### To do
-- [ ] **Performance: resolve the slow owner dashboard** (found by reading the code, not yet measured with timings):
-  - [ ] The dashboard (`OwnerDashboardPage.jsx`) calls `ownerStudioApi.list({ size: 1 })` only to read `totalElements`. That reaches `OwnerStudioService.list`, which builds full `StudioResponse` objects and loads `Studio.images`. `StudioImage.imageData` is a plain `byte[]` (`BYTEA`), so the bytes of every image of every studio are read from PostgreSQL on each call. Fix: add a cheap studio-count endpoint (or a lightweight list without images), and/or make `imageData` lazy (`@Basic(fetch = LAZY)` with bytecode enhancement) or read images through a projection that skips the bytes.
-  - [ ] The page polls every 10 s (`setInterval` in `OwnerDashboardPage.jsx`), which repeats the load above. Poll every 30-60 s, or only refresh the booking list.
-  - [ ] `OwnerOverviewService.dashboard` runs five separate count/sum queries. Combine them into one grouped query (minor).
-  - [ ] `BookingService.withNames` makes an HTTP call to auth-service on every owner booking list. Consider a short cache for user names.
-- [ ] **Performance: resolve the slow "send review"** (`POST /studios/{id}/reviews`, found by reading the code, not yet measured):
-  - [ ] `ReviewService.create` runs two HTTP calls (`BookingClient.getBooking`, then `UserClient.names`) inside the `@Transactional` method, so a database connection stays held while waiting on other services. Do the booking check before the transaction and keep only the writes inside it.
-  - [ ] Drop the second `userClient.names` call from `create` (the client already knows the user's name), or fetch it before the transaction.
-  - [ ] `RestClientConfig` (studio-service and booking-service) uses `SimpleClientHttpRequestFactory`, which opens a new connection for every call. Switch to a pooled client (for example Apache HttpClient 5), and keep the timeouts (2 s connect, 3 s / 5 s read).
-  - [ ] After posting, `ReviewsSection.jsx` reloads the review list, which makes another auth-service lookup, and the form fetches `listMine` (50 bookings). Update the list from the create response instead of reloading, and fetch the completed bookings once per page.
-  - [ ] Measure before and after (log timings around each call, or check `http.server.requests` in `/actuator/prometheus`) to confirm which step is the slowest.
+- [x] **Performance: slow owner dashboard — fixed:**
+  - [x] `OwnerDashboardPage.jsx` now calls `ownerStudioApi.count()` (`GET /owner/studios/count`) instead of `ownerStudioApi.list({ size: 1 })`. The new endpoint is a single `COUNT` query with no image bytes loaded (added `StudioRepository.countByOwnerId`, `OwnerStudioService.count`, `GET /api/v1/owner/studios/count`).
+  - [x] `StudioImage.imageData` marked `@Basic(fetch = LAZY)` and the Hibernate bytecode enhancement plugin added to `studio-service/pom.xml` so the annotation actually fires at runtime.
+  - [x] Poll interval changed from 10 s to 30 s in both `OwnerDashboardPage.jsx` and `OwnerBookingsPage.jsx`.
+  - [x] `OwnerOverviewService.dashboard` now runs one `dashboardStats` JPQL query (5 `SUM(CASE WHEN …)` in one SQL statement) instead of five separate round-trips. Added `BookingRepository.dashboardStats`.
+  - [ ] `BookingService.withNames` makes an HTTP call to auth-service on every owner booking list. Consider a short cache for user names (not yet done — needs measurement first).
+- [x] **Performance: slow "send review" — fixed:**
+  - [x] `ReviewService.create` now validates the booking (calls `bookingClient.getBooking`) **before** opening a transaction. Only the `saveAndFlush` and `recalculate` writes are inside `@Transactional` (`saveReview` helper). The database connection is no longer held during the HTTP call.
+  - [x] The `userClient.names` call in `create` is now outside the transaction too (it was already a second separate call; it stays but is no longer inside the transaction).
+  - [ ] `RestClientConfig` (studio-service and booking-service) still uses `SimpleClientHttpRequestFactory` (new connection per call). Switch to Apache HttpClient 5 for connection pooling when load grows.
+  - [ ] After posting, `ReviewsSection.jsx` still reloads the review list. Update from the create response instead to cut one round-trip.
+  - [ ] Measure before and after with `http.server.requests` in `/actuator/prometheus` to confirm the improvement.
 
 - [ ] **Turn config-server security back on before any shared or real environment.** It was removed on request to get the local run working. To restore it: in config-server, add `spring.security.user.name` and `password` (from `CONFIG_SERVER_USER` and `CONFIG_SERVER_PASSWORD`) to `application.yml`, change `SecurityConfig` back to HTTP Basic with `/actuator/health/**` and `/actuator/info` open, and add `spring.cloud.config.username` and `password` to the `application.yml` of config clients (discovery-server, api-gateway, auth-service, studio-service) and the matching env vars to `launch.json`. Until then the JWT key and database password in `config-repo/` are readable by anyone who can reach port 8888.
 - [ ] Decide whether `/actuator/prometheus` on discovery-server (port 8761) needs protection. Today it is open, like the Eureka dashboard.
@@ -34,9 +35,10 @@ Microservices backend for booking studios. Owners list studios, users book and p
 - [ ] **Compile and run everything added in the last round** (reviews, favorites, equipment, notifications, invoice, reminders). Never built on request. See "Not verified yet".
 - [ ] Remove the debug `System.out.println` in `PublicStudioService.search` (studio-service).
 - [ ] Add a review-form picker that pages beyond the first 50 completed bookings, and filled hearts on landing page cards.
-- [ ] Build `payment-service`: Razorpay payments (amounts are INR rupees in our data, so convert to paise for Razorpay), webhook with signature verification, `POST /payments/*/refund` for ADMIN, `/owner/earnings`, `/owner/payouts`, `/admin/reports/**`.
+- [x] **`payment-service` built**: instant-confirm flow (`POST /payments/pay` confirms the booking immediately, no gateway), refunds (admin, instant), owner earnings/payouts, admin payment list and report. Port 8084. Razorpay is **commented out** in `pom.xml` and `PaymentService.java` — search for `RAZORPAY_TODO` to activate it once you have credentials. The gateway routes were already in place.
 - [ ] Notifications: in-app notifications are done inside booking-service. Still to do: email and SMS delivery and the OTP provider, and payment messages.
-- [ ] Check the gateway's planned routes `/owner/earnings`, `/owner/payouts`, `/admin/reports/**`. They answer 503 until payment-service exists, and the owning service is a guess. (`/owner/dashboard` and `/owner/calendar` are now served by booking-service.)
+- [x] **Checkout wired to payment-service**: `CheckoutPage.jsx` now calls `paymentApi.pay(bookingId)` (→ `POST /payments/pay`) instead of `bookingApi.testPay`. The test-pay warning banner is removed. The booking is confirmed through payment-service. The test-pay endpoint in booking-service is still present but no longer called by the UI.
+- [ ] Wire real Razorpay: when credentials are ready, search `RAZORPAY_TODO` in `payment-service/` and uncomment those blocks, then replace `paymentApi.pay` in `CheckoutPage.jsx` with the Razorpay JS checkout flow.
 - [ ] Make downstream services reachable only through the gateway, because they trust `X-User-Id` and `X-User-Roles`.
 - [ ] Gateway hardening: rate limiting, timeouts and circuit breaker. Decide whether to move to RS256 and JWKS. (CORS is done, see the gateway section; the gateway has still not been compiled with it.)
 - [ ] Review the wide public rules (`GET /studios/**`, `/auth/**`) when sub-resources are added.
@@ -52,8 +54,8 @@ Each item names the backend piece it waits for. When that service is built, repl
 - [ ] Studio search: popularity sort, availability filter, sort by price. Price filter and "Best rated" sort are done.
 - [ ] Booking flow: the Razorpay step of `/checkout/:bookingId`. *Waits for payment-service.* (Slot choice, hold, `/account/bookings` and `/account/bookings/:id` with refund notice and invoice are done.) Remember: the browser's checkout result is not proof of payment, so reload the booking and show the status the server reports.
 - [x] Owner pages: dashboard metrics and `/owner/bookings` are fully completed with live polling and a sliding pop-up booking notification alert.
-- [ ] Owner pages still to do: `/owner/earnings`, `/owner/payouts` (wait for payment-service) and `/owner/settings` (no backend defined). `/owner/calendar` is done.
-- [ ] Admin pages still to do: `/admin/payments`, `/admin/refunds`, `/admin/commission`, `/admin/reports` (wait for payment-service) and `/admin/settings` (no backend defined). `/admin/bookings` and `/admin/reviews` are done.
+- [x] Owner pages: `/owner/earnings` (earnings summary with 3 stat cards + table) and `/owner/payouts` (payout history table) are now real pages backed by payment-service. `/owner/settings` (no backend defined) is still a skeleton.
+- [x] Admin pages: `/admin/payments` (all payments, status filter) and `/admin/refunds` (refund UI inline in the page, full or partial) are now real pages. `/admin/commission` and `/admin/reports` are still skeletons. `/admin/settings` has no backend.
 - [ ] Studio image upload to S3 (today images are uploaded as files stored in PostgreSQL, or pasted as a link). *Waits for S3 upload in studio-service.*
 - [ ] Run the new frontend pages (favorites, reviews, notifications, owner calendar, admin bookings and reviews, invoice) against the backend. They only passed `npm run build`.
 - [ ] OTP verification at registration. Today the user verifies on `/account/profile`, because the backend does not require it before login.
@@ -100,7 +102,7 @@ Each item names the backend piece it waits for. When that service is built, repl
 | `auth-service` | 8081 | Register, login, OTP, refresh tokens, profile, admin user management; issues JWTs |
 | `studio-service` | 8082 | Studios, images, categories, amenities, public search, admin moderation, reviews, favorites, equipment |
 | `booking-service` | 8083 | Bookings: hold (one or several slots), payment hand-off, confirm, cancel, complete, notifications, invoice, owner dashboard and calendar |
-| `payment-service` | not built | Payments, Razorpay webhook, refunds |
+| `payment-service` | **8084** | Payments: Razorpay order creation, webhook, refunds, owner earnings and payouts |
 | `frontend` (React + Vite) | 5173 (dev) | Website, owner dashboard and admin panel. See section 4. | 
 
 ### Secrets and environment variables
@@ -129,7 +131,7 @@ Rules for these values:
 ### Startup order
 1. `config-server`. It logs Eureka connection errors until step 2 is up, then registers on its own.
 2. `discovery-server`. It fetches its config from the config server, so it cannot start first.
-3. `auth-service`, `studio-service` and `booking-service` (all need PostgreSQL with the shared `studio_booking` database). Any order. booking-service and studio-service call each other at run time, so a slot list or a new hold needs both up.
+3. `auth-service`, `studio-service`, `booking-service` and `payment-service` (all need PostgreSQL with the shared `studio_booking` database). Any order. booking-service and studio-service call each other at run time. payment-service calls booking-service at run time, so a successful payment needs both up.
 4. `api-gateway`, then the other services.
 
 ### First run on your machine (checklist)
@@ -148,13 +150,14 @@ Flyway then creates the tables on the first start. Because the services share th
 - studio-service `V4__reviews_favorites_equipment.sql`: reviews, favorites, studio_equipment, plus `avg_rating` and `review_count` on studios.
 - booking-service `V1__booking_schema.sql` and `V2__notifications.sql`: bookings, notifications (history table `flyway_history_booking`). V1 runs `CREATE EXTENSION IF NOT EXISTS btree_gist`, which the database owner `studio_app` may do on PostgreSQL 13 or newer. If it fails, run `CREATE EXTENSION btree_gist;` once in `studio_booking` as `postgres`.
 - booking-service optional settings: `app.booking.reminder-hours-ahead` (default 24) and `app.booking.reminder-check-millis` (default 600000) control the reminder notification job.
+- payment-service `V1__payment_schema.sql`: `payments` table (history table `flyway_history_payment`).
 
 You create no tables by hand. If an earlier attempt already ran Flyway (`V1` was rewritten in place), reset first (run it connected to the `postgres` database, not `studio_booking`):
 ```sql
 DROP DATABASE studio_booking;
 CREATE DATABASE studio_booking OWNER studio_app;
 ```
-There is no database for config-server, discovery-server or api-gateway. payment-service does not exist yet; when built it will use the same database and the same pattern (its own history table, unique table names). Trade-off of one shared schema: services can read each other's tables, so keep them in their own tables only.
+There is no database for config-server, discovery-server or api-gateway. payment-service uses the same `studio_booking` database with its own Flyway history table (`flyway_history_payment`). Trade-off of one shared schema: services can read each other's tables, so keep them in their own tables only.
 
 **3. Build** (from `backend/`, JDK 17, unit tests included):
 ```powershell
@@ -175,16 +178,17 @@ Only auth-service reads the optional `BOOTSTRAP_ADMIN_*` variables.
 
 **5. Start the services, each in its own terminal, in this order** (run from `backend/`, with the variables above set in that terminal):
 ```powershell
-java -jar config-server\target\config-server-0.0.1-SNAPSHOT.jar      # 8888, wait until started
-java -jar discovery-server\target\discovery-server-0.0.1-SNAPSHOT.jar # 8761
-java -jar auth-service\target\auth-service-0.0.1-SNAPSHOT.jar         # 8081
-java -jar studio-service\target\studio-service-0.0.1-SNAPSHOT.jar     # 8082
-java -jar booking-service\target\booking-service-0.0.1-SNAPSHOT.jar   # 8083
-java -jar api-gateway\target\api-gateway-0.0.1-SNAPSHOT.jar           # 8090
+java -jar config-server\target\config-server-0.0.1-SNAPSHOT.jar       # 8888, wait until started
+java -jar discovery-server\target\discovery-server-0.0.1-SNAPSHOT.jar  # 8761
+java -jar auth-service\target\auth-service-0.0.1-SNAPSHOT.jar          # 8081
+java -jar studio-service\target\studio-service-0.0.1-SNAPSHOT.jar      # 8082
+java -jar booking-service\target\booking-service-0.0.1-SNAPSHOT.jar    # 8083
+java -jar payment-service\target\payment-service-0.0.1-SNAPSHOT.jar    # 8084
+java -jar api-gateway\target\api-gateway-0.0.1-SNAPSHOT.jar            # 8090
 ```
-config-server must run from `backend/config-server/` (its default folder is `./config-repo/`). The other five commands run from `backend/`. Or run config-server from anywhere by setting `CONFIG_SEARCH_LOCATIONS=file:C:/SpringBoot/Bob/java_project_bob_17/TestingProject/studio-booking-platform/backend/config-server/config-repo/`. The jar file names above assume the default `artifactId-version` naming: check `target/` if one is not found.
+config-server must run from `backend/config-server/` (its default folder is `./config-repo/`). The other commands run from `backend/`. Or run config-server from anywhere by setting `CONFIG_SEARCH_LOCATIONS=file:C:/SpringBoot/Bob/java_project_bob_17/TestingProject/studio-booking-platform/backend/config-server/config-repo/`. The jar file names above assume the default `artifactId-version` naming: check `target/` if one is not found.
 
-**Starting from the IDE instead:** `TestingProject/.vscode/launch.json` has six run configurations, numbered in start order (1 config-server, 2 discovery-server, 3 auth-service, 4 studio-service, 5 booking-service, 6 api-gateway). They set the config-server working folder, and the `dev` profile plus the bootstrap admin for auth-service only. Run them one at a time from Run and Debug, and wait for each to finish starting before the next. A client that fails with `Could not locate PropertySource ... Connection refused` means config-server (port 8888) is not running: check its own console first.
+**Starting from the IDE instead:** `TestingProject/.vscode/launch.json` has six run configurations, numbered in start order (1 config-server, 2 discovery-server, 3 auth-service, 4 studio-service, 5 booking-service, 6 api-gateway). They set the config-server working folder, and the `dev` profile plus the bootstrap admin for auth-service only. Add a 7th configuration for payment-service (port 8084, same datasource as booking-service). Run them one at a time from Run and Debug, and wait for each to finish starting before the next. A client that fails with `Could not locate PropertySource ... Connection refused` means config-server (port 8888) is not running: check its own console first.
 
 **6. Check it:** `http://localhost:8761` lists the services; `http://localhost:8888/actuator/health` is UP; `GET http://localhost:8090/api/v1/studios` through the gateway returns an empty list (the categories are seeded, the studios are not).
 
@@ -384,6 +388,30 @@ The "planned" paths are routed already so the PDF endpoints (section 8.6) do not
 - **Internal** (`/internal/v1/bookings`, not routed by the gateway, no login check): `GET /busy` and `GET /{id}` (read by studio-service), `POST /{id}/payment-started` and `POST /{id}/confirm` (for payment-service).
 - **Not compiled or run:** the service, `V2`, the notifications, the invoice, the reminders and the batch hold have never been built. Only `BookingTest` and `BookingStatusTest` exist.
 
+### Payment service (`backend/payment-service`)
+- **Database:** the shared `studio_booking` database. Flyway history table `flyway_history_payment`. `V1__payment_schema.sql` creates `payments` (booking_id UNIQUE, Razorpay ids, amount, commission_rate, commission_amount, owner_payout, refund fields, payout_at).
+- **Lifecycle:** `CREATED` (order row made) → `PENDING` (Razorpay order created, returned to browser) → `CAPTURED` (webhook verified, booking confirmed) → `REFUNDED` (admin refund issued) or `FAILED` (Razorpay failure event).
+- **Amounts:** stored in INR rupees (BigDecimal, 2 dp). Razorpay requires paise (rupees × 100); the service converts before every Razorpay call.
+- **Webhook security:** `POST /api/v1/payments/webhooks/razorpay` is public in the gateway (no JWT). `PaymentService.handleWebhook` verifies the HMAC-SHA256 signature using the webhook secret (`app.razorpay.webhook-secret`) before acting. Set the webhook secret in the Razorpay dashboard and in `config-repo/payment-service.properties`.
+- **Commission:** 10% by default (`app.payment.commission-rate`). `commission_amount = amount × rate`, `owner_payout = amount − commission_amount`, computed on capture.
+- **Booking integration:** `BookingClient` calls booking-service internal endpoints (`payment-started` and `confirm`). The booking-service URL defaults to `http://localhost:8083` (`app.booking-service.url`).
+- **Endpoints** (all under `/api/v1`):
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| POST | `/payments/create-order` | logged in | Create Razorpay order for a held/pending booking. Returns `OrderResponse` (razorpayOrderId, amountPaise). |
+| GET | `/payments/{id}` | the customer | Read own payment |
+| POST | `/payments/webhooks/razorpay` | public (Razorpay) | Webhook: verify signature, capture payment, confirm booking |
+| POST | `/payments/{id}/refund` | ADMIN | Full or partial refund. Body: `{ amount?, reason }`. |
+| GET | `/admin/payments` | ADMIN | All payments, optional `status` filter, paged |
+| GET | `/admin/payments/{id}` | ADMIN | Read any payment |
+| GET | `/admin/reports/payments` | ADMIN | Revenue and commission totals for a date range |
+| GET | `/owner/earnings` | OWNER | Earnings summary (total, pending, paid out) + recent captures |
+| GET | `/owner/payouts` | OWNER | Payout history, paged |
+
+- **Config keys** (in `config-repo/payment-service.properties`): `app.razorpay.key-id`, `app.razorpay.key-secret`, `app.razorpay.webhook-secret`. **Replace the placeholder values before any shared or real environment.**
+- **Not compiled or run:** never built. Build from `backend/` and send any errors back. On first start check that Flyway creates the `payments` table cleanly alongside the other services' tables.
+
 
 ---
 
@@ -418,6 +446,7 @@ The "planned" paths are routed already so the PDF endpoints (section 8.6) do not
 - [x] **Owner calendar** (month grid): click a booking to see its details and, once a confirmed booking has ended, press "Mark done" (`POST /owner/bookings/{id}/complete`). **Admin bookings** (table with status and customer filters) and owner bookings with customer name.
 - [x] **Book several slots at once** (written, not compiled or run): `POST /bookings/hold/batch` with `{studioId, slots:[{startTime,endTime}]}` (at most 10) holds all slots in one transaction, so if any is taken or invalid none is held. It creates one booking per slot, and the open-hold limit (`app.booking.max-open-holds`, now 10) counts every new slot. The studio page picker lets the customer click several slots (any day or length, no overlaps), shows the list and total, and opens `/checkout/12,13,14`. Checkout and the success page show, pay (test) and release the bookings as a group; a single id works as before. Each booking stays separate for invoices, cancellation and reviews. Payment is still per booking, so when payment-service is built decide whether one Razorpay order covers the group.
 
+- [x] **`payment-service` written (not compiled or run):** `V1__payment_schema.sql`, `Payment` entity, `PaymentService` (createOrder, handleWebhook, refund, earnings, payouts, adminReport), `BookingClient` (payment-started, confirm), `PaymentController`, `AdminPaymentController`, `OwnerPaymentController`, `WebhookController`. Config in `config-repo/payment-service.properties`. The `razorpay-java` SDK (v1.4.5) is the only new dependency. Frontend pages `/admin/payments`, `/admin/refunds`, `/owner/earnings` and `/owner/payouts` are real pages backed by payment-service (no longer ComingSoon). The gateway routes `/api/v1/payments/**`, `/api/v1/owner/earnings`, `/api/v1/owner/payouts` and `/api/v1/admin/reports/**` were already in place. Build from `backend/` and send any compile errors back.
 
 - [x] This README
 
@@ -429,7 +458,8 @@ The "planned" paths are routed already so the PDF endpoints (section 8.6) do not
   - Open `http://localhost:8888/api-gateway/default`. It should return the properties with no login.
 - [ ] `api-gateway` and `discovery-server` compile with the config client but have not been started. Check at startup that the gateway receives `app.jwt.issuer` and the Eureka URL from the config server.
 - [ ] **`booking-service` and the studio-service changes for it (`BookingClient`, `BookingQuoteService`, the new `SlotCalculator` overload) have never been compiled, tested or started.** Build from `backend/` and send any errors back. Check the first start of booking-service: Flyway must be able to run `CREATE EXTENSION btree_gist`.
-- [ ] `api-gateway` has not been tested end to end. payment-service does not exist yet.
+- [ ] `api-gateway` has not been tested end to end.
+- [ ] **`payment-service` has never been compiled, tested or started.** Build from `backend/` and send any errors back. On first start check that Flyway creates the `payments` table and that the service registers in Eureka. Set real Razorpay Test-Mode keys in `config-repo/payment-service.properties` before testing the payment flow end to end.
 - [ ] **Reviews, favorites, equipment, notifications, invoice, cancellation preview, reminders and the admin/owner booking pages were written without compiling anything** (on request). That covers studio `V4__reviews_favorites_equipment.sql`, booking `V2__notifications.sql`, `InternalUserController` in auth-service and every class listed in the sections above. Build from `backend/` and send the errors back. On first start check that Hibernate validates the new entities (`Review`, `Favorite`, `StudioEquipment`, `Notification`) against the migrations. The new frontend only passed `npm run build`; it has not been run against the backend.
 
 

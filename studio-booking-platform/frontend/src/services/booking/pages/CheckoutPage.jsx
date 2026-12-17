@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { bookingApi } from '@/services/booking/api/bookingApi';
+import { paymentApi } from '@/services/payment/api/paymentApi';
 import Alert from '@/shared/components/Alert';
 import Button from '@/shared/components/Button';
 import DataState from '@/shared/components/DataState';
@@ -25,13 +26,12 @@ function useCountdown(isoString) {
 const UNPAID = ['HOLD', 'PENDING_PAYMENT'];
 
 /**
- * Route: /checkout/:bookingId - one page, one button. The slots are already held,
- * so paying is the only step left. The id may be one booking ("12") or several held
- * together ("12,13,14"); they are shown, paid and released as a group.
+ * Route: /checkout/:bookingId - one page, one button. The slots are already held.
+ * The id may be one booking ("12") or several ("12,13,14"); shown, paid and released as a group.
  *
- * TESTING ONLY: "Pay" calls POST /bookings/{id}/test-pay for each booking, which confirms
- * without taking money and only answers while app.booking.test-payment-enabled=true.
- * Replace with Razorpay when payment-service exists, and drop testPay.
+ * Payment flow: POST /payments/pay for each booking → payment-service confirms the booking
+ * immediately (instant-confirm mode, no Razorpay gateway yet).
+ * When Razorpay credentials are added, replace paymentApi.pay with the Razorpay checkout flow.
  */
 export default function CheckoutPage() {
   const { bookingId } = useParams();
@@ -59,7 +59,7 @@ export default function CheckoutPage() {
   const { submit: pay, submitting: paying, error: payError } = useSubmit(async () => {
     try {
       for (const booking of open) {
-        await bookingApi.testPay(booking.id);
+        await paymentApi.pay(booking.id);
       }
     } catch (failure) {
       reload(); // some may already be confirmed: show what the server now says
@@ -143,10 +143,6 @@ export default function CheckoutPage() {
                 <h2 className="card-title">Payment</h2>
                 {payable ? (
                   <>
-                    <Alert
-                      type="warning"
-                      message="Test mode: no money is taken. This button confirms the booking so the flow can be tried end to end."
-                    />
                     <Alert type="error" message={cancelError || payError} />
                     <Button block size="lg" disabled={paying || cancelling} onClick={() => pay()}>
                       {paying ? 'Confirming…' : `Pay ${formatPrice(payTotal)}`}

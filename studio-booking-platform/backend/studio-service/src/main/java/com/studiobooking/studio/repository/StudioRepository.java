@@ -16,6 +16,9 @@ public interface StudioRepository extends JpaRepository<Studio, Long>, JpaSpecif
 
     Page<Studio> findByOwnerId(Long ownerId, Pageable pageable);
 
+    /** Cheap count — used by the owner dashboard to avoid loading full studio objects with image blobs. */
+    long countByOwnerId(Long ownerId);
+
     Page<Studio> findByApprovalStatus(ApprovalStatus approvalStatus, Pageable pageable);
 
     /** Moderation queue: studios the owner has published (ACTIVE) that still wait for a decision. */

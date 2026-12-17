@@ -66,10 +66,13 @@ public class ReviewService {
         return PageResponse.from(reviews, r -> ReviewResponse.from(r, studio.getName(), names.get(r.getCustomerId())));
     }
 
-    @Transactional
     public ReviewResponse create(Long customerId, String idOrSlug, ReviewRequest request) {
         log.info("ReviewService: create initiated - customerId={}, studio={}, bookingId={}",
                 customerId, idOrSlug, request.bookingId());
+
+        // ---- pre-checks OUTSIDE the transaction ----
+        // Calling an external service (booking-service) while holding a database connection is expensive.
+        // Validate everything that does not need a write lock before opening the transaction.
         Studio studio = publicStudioService.findVisible(idOrSlug);
 
         BookingInfo booking = bookingClient.getBooking(request.bookingId());
@@ -80,21 +83,32 @@ public class ReviewService {
         if (!"COMPLETED".equals(booking.status())) {
             throw new ApiException(HttpStatus.CONFLICT, "You can review a studio after the booking is completed");
         }
+
+        // ---- writes INSIDE the transaction (no network calls here) ----
+        Review review = saveReview(studio, booking, customerId, request);
+        log.info("ReviewService: review created - reviewId={}, studioId={}", review.getId(), studio.getId());
+
+        // userClient.names is now outside the transaction, so the database connection is not held during this call.
+        String reviewerName = userClient.names(List.of(customerId)).get(customerId);
+        return ReviewResponse.from(review, studio.getName(), reviewerName);
+    }
+
+    @Transactional
+    protected Review saveReview(Studio studio, BookingInfo booking, Long customerId, ReviewRequest request) {
+        // Re-check the duplicate guard inside the transaction (race condition safety).
         if (reviewRepository.existsByBookingId(booking.id())) {
             throw new ApiException(HttpStatus.CONFLICT, "This booking already has a review");
         }
-
         Review review;
         try {
             review = reviewRepository.saveAndFlush(new Review(studio.getId(), booking.id(), customerId,
                     request.rating(), Text.trimToNull(request.comment())));
         } catch (DataIntegrityViolationException e) {
-            // Two requests at the same time: the UNIQUE booking_id decides.
+            // Two requests raced past the check above; the UNIQUE booking_id constraint lets only one through.
             throw new ApiException(HttpStatus.CONFLICT, "This booking already has a review");
         }
         recalculate(studio);
-        log.info("ReviewService: review created - reviewId={}, studioId={}", review.getId(), studio.getId());
-        return ReviewResponse.from(review, studio.getName(), userClient.names(List.of(customerId)).get(customerId));
+        return review;
     }
 
     // ---- admin moderation ----

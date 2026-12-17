@@ -98,11 +98,11 @@ export default function OwnerBookingsPage() {
     fetchBookings(false);
   }, [statusFilter, page]);
 
-  // Polling for real-time notifications
+  // Polling for real-time notifications — 30s is enough for a bookings list.
   useEffect(() => {
     const interval = setInterval(() => {
       fetchBookings(true);
-    }, 10000); // Poll every 10 seconds for real-time updates
+    }, 30000);
 
     return () => clearInterval(interval);
   }, [statusFilter, page]);

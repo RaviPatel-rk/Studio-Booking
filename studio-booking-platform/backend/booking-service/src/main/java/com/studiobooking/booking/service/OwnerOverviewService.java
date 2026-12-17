@@ -23,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class OwnerOverviewService {
 
     private static final int MAX_CALENDAR_DAYS = 62;
-    private static final Set<BookingStatus> EARNING = Set.of(BookingStatus.CONFIRMED, BookingStatus.COMPLETED);
 
     private final BookingRepository bookingRepository;
     private final UserClient userClient;
@@ -37,14 +36,23 @@ public class OwnerOverviewService {
 
     @Transactional(readOnly = true)
     public OwnerDashboard dashboard(Long ownerId) {
+        // Single query instead of five. Returns List<Object[]>; the list has exactly one row
+        // when the owner exists but may be empty if Hibernate finds nothing (no bookings ever).
+        java.util.List<Object[]> rows = bookingRepository.dashboardStats(ownerId, clock.instant());
+        Object[] row = (rows != null && !rows.isEmpty()) ? rows.get(0) : new Object[5];
         return new OwnerDashboard(
-                bookingRepository.countByOwnerIdAndStatusAndStartTimeAfter(ownerId, BookingStatus.CONFIRMED,
-                        clock.instant()),
-                bookingRepository.countByOwnerIdAndStatus(ownerId, BookingStatus.HOLD)
-                        + bookingRepository.countByOwnerIdAndStatus(ownerId, BookingStatus.PENDING_PAYMENT),
-                bookingRepository.countByOwnerIdAndStatus(ownerId, BookingStatus.COMPLETED),
-                bookingRepository.countByOwnerIdAndStatus(ownerId, BookingStatus.CANCELLED),
-                bookingRepository.sumAmountByOwnerAndStatusIn(ownerId, EARNING));
+                toLong(row[0]),
+                toLong(row[1]),
+                toLong(row[2]),
+                toLong(row[3]),
+                row[4] instanceof java.math.BigDecimal bd ? bd : java.math.BigDecimal.ZERO);
+    }
+
+    private static long toLong(Object v) {
+        if (v == null) return 0L;
+        if (v instanceof Long l) return l;
+        if (v instanceof Number n) return n.longValue();
+        return 0L;
     }
 
     /** Live bookings (not cancelled) of the owner's studios that overlap from..to. */

@@ -56,6 +56,17 @@ public class OwnerStudioController {
         return service.list(CallerContext.requireOwner(userId, roles), page, size);
     }
 
+    /**
+     * Returns only the number of studios owned by this owner — no image data loaded.
+     * GET /api/v1/owner/studios/count
+     * Used by the owner dashboard to show the studio count without paying the cost of a full studio list.
+     */
+    @GetMapping("/count")
+    public ResponseEntity<Long> count(@RequestHeader(value = USER_ID, required = false) String userId,
+                                      @RequestHeader(value = USER_ROLES, required = false) String roles) {
+        return ResponseEntity.ok(service.count(CallerContext.requireOwner(userId, roles)));
+    }
+
     @GetMapping("/{studioId}")
     public StudioResponse get(@RequestHeader(value = USER_ID, required = false) String userId,
                               @RequestHeader(value = USER_ROLES, required = false) String roles,
